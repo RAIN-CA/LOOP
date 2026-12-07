@@ -69,7 +69,7 @@ def _v8_lidar_cfg() -> MultiMeshRayCasterCfg:
     flagged, avoiding the float32 timestamp accumulation edge at period 0.02).
     """
     return MultiMeshRayCasterCfg(
-        prim_path="/World/envs/env_.*/Robot/base",
+        prim_path="/World/envs/env_[^/]+/Robot/base",
         update_period=0.0,
         offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 0.0)),
         ray_alignment="yaw",
@@ -78,13 +78,13 @@ def _v8_lidar_cfg() -> MultiMeshRayCasterCfg:
         debug_vis=False,
         mesh_prim_paths=[
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Obstacle",
+                prim_expr="/World/envs/env_[^/]+/Obstacle",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
             ),
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Distractor.*",
+                prim_expr="/World/envs/env_[^/]+/Distractor[^/]*",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
@@ -104,7 +104,7 @@ def _v8_lidar_cfg_multi(count: int) -> MultiMeshRayCasterCfg:
     that actually exist for this obstacle count (Obstacle1 when count>=2, Obstacle2 when
     count>=3). Listing a prim that is not created makes the ray caster raise by design."""
     cfg = _v8_lidar_cfg()
-    extra = ["/World/envs/env_.*/Obstacle1"] if count == 2 else ["/World/envs/env_.*/Obstacle1", "/World/envs/env_.*/Obstacle2"]
+    extra = ["/World/envs/env_[^/]+/Obstacle1"] if count == 2 else ["/World/envs/env_[^/]+/Obstacle1", "/World/envs/env_[^/]+/Obstacle2"]
     cfg.mesh_prim_paths = list(cfg.mesh_prim_paths) + [
         MultiMeshRayCasterCfg.RaycastTargetCfg(
             prim_expr=e,
@@ -316,12 +316,10 @@ class Go2AvoidanceV8Env(HisafV8PerceptionMixin, Go2AvoidanceEnv):
 
     cfg: Go2AvoidanceV8OracleEnvCfg
 
-    def _setup_scene(self):
-        # Base scene first (robot, obstacle, distractors, height_scanner, reasan_lidar,
-        # terrain, cloning, light, optional figure camera). Sensors are initialised
-        # lazily on sim.reset(), so adding one after clone_environments is fine
-        # (the top-down Camera in the base class already relies on this).
-        super()._setup_scene()
+    def _setup_extra_sensors(self):
+        # Called by the base _setup_scene after robot/obstacles/distractors/height_scanner/
+        # reasan_lidar exist and BEFORE terrain + cloning (Isaac Lab 3.0: the sensor must be
+        # queued before the ClonePlan is built; 2.x used to add it after clone_environments()).
         lcfg = copy.deepcopy(self.cfg.hisaf_lidar)
         if not bool(getattr(self.cfg, "distractor_enabled", False)):
             # Distractor prims only exist when enabled; raycasting a missing prim

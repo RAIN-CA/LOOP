@@ -51,8 +51,8 @@ case "$SCN" in
   *)  TASK="Isaac-HiSAF-Go2-Avoidance-VelHist-DangerActiveStable-Direct-v0" ;;
 esac
 
-HEADLESS_ARGS=()
-[ "${HEADLESS:-0}" = "1" ] && HEADLESS_ARGS=(--headless)
+HEADLESS_ARGS=(--viz kit)   # Isaac Lab 3.0: GUI = --viz kit, headless = no flag
+[ "${HEADLESS:-0}" = "1" ] && HEADLESS_ARGS=()
 
 echo "============================================================"
 echo "[HiSAF] play BEV监督goalfree模型  场景=$SCN  envs=$NUM_ENVS"
@@ -61,7 +61,7 @@ echo "  TASK = $TASK"
 echo "  SPEED= ${SPEED_MIN:-0.30} ~ ${SPEED_MAX:-1.20}  STEPS=${STEPS:-3000}"
 echo "============================================================"
 
-"${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/play_bevsup.py \
+"${HISAF_PY}" scripts/skrl/play_bevsup.py \
   --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" \
   "${HEADLESS_ARGS[@]}" \
   env.force_scenario="$SCN" \

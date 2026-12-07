@@ -109,7 +109,7 @@ class SyncArrivalMixin:
         cy = float(getattr(self.cfg, "scn_collision_center_y", 0.0))
         target = torch.tensor([cx, cy], device=self.device)
         t_obs, _ = time_to_closest_approach(pos_l, self.obstacle_vel_w[ids, :2], self.obstacle_curvature[ids], target)
-        robot_x = self.robot.data.root_pos_w[ids, 0] - origins[:, 0]
+        robot_x = self.robot.data.root_pos_w.torch[ids, 0] - origins[:, 0]
         d_ahead = self._sync_ahead_min + torch.rand(ids.numel(), device=self.device) * (self._sync_ahead_max - self._sync_ahead_min)
         t_rob = ((cx - d_ahead - robot_x) / self._sync_v_nom).clamp(min=0.0)  # robot d_ahead short of P when the mover crosses
         dt = float(self.cfg.sim.dt * self.cfg.decimation)

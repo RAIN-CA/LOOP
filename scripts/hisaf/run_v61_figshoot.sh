@@ -19,10 +19,10 @@ mkdir -p "$OUT"
   export HISAF_EVAL_SCENARIO=16
   export HISAF_FIGURE_CAM=1 HISAF_FIGURE_CAM_N=6 HISAF_FIGURE_CAM_OUT="$OUT" HISAF_FIGURE_CAM_COOLDOWN=60
   export MODEL_TYPE="$HISAF_MODEL_TYPE"
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracleCam-Direct-v0" --num_envs 1 --checkpoint "$CKPT" --steps 460 --action_hold 1 --seed 42 --target_episodes 40 --output_json "$OUT/figshoot.json" --headless --enable_cameras env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
+  "${HISAF_PY}" scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracleCam-Direct-v0" --num_envs 1 --checkpoint "$CKPT" --steps 460 --action_hold 1 --seed 42 --target_episodes 40 --output_json "$OUT/figshoot.json" --enable_cameras env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
 ) > "$OUT/shoot.log" 2>&1 || echo "[WARN] shoot failed (see $OUT/shoot.log)"
 grep -E "FigCam|Cam\]" "$OUT/shoot.log" | head -10
 ls -1 "$OUT"/shot_*.npz 2>/dev/null
-python3 scripts/hisaf/render_figure_strips.py "$OUT"
+"${HISAF_PY}" scripts/hisaf/render_figure_strips.py "$OUT"
 tar -czf ~/tmp/v61_figure_shots.tgz "$OUT" 2>/dev/null
 ls -lh ~/tmp/v61_figure_shots.tgz

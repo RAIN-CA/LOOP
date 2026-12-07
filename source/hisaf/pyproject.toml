@@ -1,3 +1,43 @@
+# hisaf -- the LOOP (ex-HiSAF) Isaac Lab external project package.
+#
+# Installed editable into the Isaac Lab 3.0 uv environment by
+# scripts/setup/01_setup_isaaclab3_env.sh (`uv pip install -e source/hisaf`).
+# Runtime dependencies (isaaclab, isaaclab_tasks, torch, gymnasium, skrl 1.4.3, ...) are owned by
+# that environment on purpose, so they are not re-declared here.
+
 [build-system]
-requires = ["setuptools", "wheel", "toml"]
+requires = ["setuptools>=70.0,<82.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "hisaf"
+version = "0.2.0"
+description = "LOOP / HiSAF: predictive reactive-avoidance adapter for a Unitree Go2 locomotion prior (Isaac Lab 3.0)"
+license = { text = "Apache-2.0" }
+authors = [{ name = "RAIN-CA" }]
+maintainers = [{ name = "RAIN-CA" }]
+keywords = ["isaaclab", "isaac-sim", "legged-robot", "obstacle-avoidance", "reinforcement-learning"]
+requires-python = ">=3.12,<3.13"
+classifiers = [
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3.12",
+    "Isaac Sim :: 6.1.0",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/RAIN-CA/HiSAF"
+Paper = "https://arxiv.org/abs/2609.25969"
+
+# Isaac Lab 3.0 discovers downstream task packages through this entry-point group
+# (isaaclab.cli._load_external_tasks): `isaaclab train/play --task Isaac-HiSAF-...` works
+# without an explicit `import hisaf.tasks`.
+[project.entry-points."isaaclab.tasks"]
+hisaf = "hisaf.tasks"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hisaf", "hisaf.*"]

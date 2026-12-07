@@ -128,7 +128,7 @@ echo "============================================================"
 echo "[HiSAF] Generate clean dynamic_transfer summary"
 echo "============================================================"
 
-python scripts/hisaf/summarize_exp4_ablation.py \
+"${HISAF_PY}" scripts/hisaf/summarize_exp4_ablation.py \
   --pattern "suite_${STAMP}_exp4_ablation_dynamic_transfer_*" \
   --baseline-label final8000
 

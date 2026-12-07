@@ -33,8 +33,9 @@ def _f(name: str, default: float) -> float:
     return float(os.environ.get(name, str(default)) or default)
 
 
-def _yaw_from_quat_wxyz(q: torch.Tensor) -> torch.Tensor:
-    w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
+def _yaw_from_quat_xyzw(q: torch.Tensor) -> torch.Tensor:
+    # Isaac Lab 3.0 quaternion order is (x, y, z, w).
+    x, y, z, w = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
     return torch.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
 
 
@@ -59,8 +60,8 @@ class _Common:
 
     def state(self):
         e = self.env
-        p = e.robot.data.root_pos_w[:, :2]
-        yaw = _yaw_from_quat_wxyz(e.robot.data.root_quat_w)
+        p = e.robot.data.root_pos_w.torch[:, :2]
+        yaw = _yaw_from_quat_xyzw(e.robot.data.root_quat_w.torch)
         g = e.goal_pos_w[:, :2]
         pos = [e.obstacle_pos_w[:, None, :2]]
         vel = [e.obstacle_vel_w[:, None, :2]]

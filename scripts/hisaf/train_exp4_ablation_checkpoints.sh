@@ -17,7 +17,7 @@ SKIP_EXISTING="${SKIP_EXISTING:-1}"
 DRY_RUN="${DRY_RUN:-0}"
 
 refresh_registry() {
-  python scripts/hisaf/prepare_exp4_ablation_registry.py
+  "${HISAF_PY}" scripts/hisaf/prepare_exp4_ablation_registry.py
 }
 
 configs_from_missing() {
@@ -46,7 +46,7 @@ checkpoint_exists_for_label() {
     return 1
   fi
 
-  python - "$label" <<'PY_CHECK'
+  "${HISAF_PY}" - "$label" <<'PY_CHECK'
 import csv
 import sys
 from pathlib import Path

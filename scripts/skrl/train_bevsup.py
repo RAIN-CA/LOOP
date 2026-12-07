@@ -15,6 +15,12 @@ a more user-friendly way.
 import argparse
 import sys
 
+from hisaf.compat import strip_legacy_launcher_flags  # torch-only import, safe before Kit starts
+
+# Isaac Lab 3.0: --headless / --enable_cameras are no longer AppLauncher flags (headless is the
+# default, `--viz kit` opens the viewport). Strip them so the old shell scripts keep working.
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
+
 from isaaclab.app import AppLauncher
 
 # add argparse arguments
@@ -61,8 +67,8 @@ parser.add_argument(
 AppLauncher.add_app_launcher_args(parser)
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
-# always enable cameras to record video
-if args_cli.video:
+# always enable cameras to record video (headless Kit capture needs the offscreen renderer)
+if args_cli.video or _legacy_flags["enable_cameras"]:
     args_cli.enable_cameras = True
 
 # clear out sys.argv for Hydra
@@ -110,6 +116,7 @@ from isaaclab.utils.dict import print_dict
 from isaaclab.utils.io import dump_yaml
 
 from isaaclab_rl.skrl import SkrlVecEnvWrapper
+from hisaf.compat.video import configure_video_recording
 from hisaf.learning.models.registry import make_hisaf_model
 
 # Optional debug helper: identify which PPO memory sample is None.
@@ -867,24 +874,24 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # set the log directory for the environment (works for all environment types)
     env_cfg.log_dir = log_dir
 
+    # Isaac Lab 3.0: video recording is configured on the env cfg (VideoRecorderCfg + Kit
+    # visualizer) instead of gym.wrappers.RecordVideo / render_mode="rgb_array".
+    if args_cli.video:
+        configure_video_recording(
+            env_cfg,
+            args_cli,
+            output_dir=os.path.join(log_dir, "videos", "train"),
+            video_length=int(args_cli.video_length),
+            prefix="train",
+        )
+        env_cfg.video_recorders[0].video_interval = int(args_cli.video_interval)
+
     # create isaac environment
-    env = gym.make(args_cli.task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
+    env = gym.make(args_cli.task, cfg=env_cfg)
 
     # convert to single-agent instance if required by the RL algorithm
     if isinstance(env.unwrapped, DirectMARLEnv) and algorithm in ["ppo"]:
         env = multi_agent_to_single_agent(env)
-
-    # wrap for video recording
-    if args_cli.video:
-        video_kwargs = {
-            "video_folder": os.path.join(log_dir, "videos", "train"),
-            "step_trigger": lambda step: step % args_cli.video_interval == 0,
-            "video_length": args_cli.video_length,
-            "disable_logger": True,
-        }
-        print("[INFO] Recording videos during training.")
-        print_dict(video_kwargs, nesting=4)
-        env = gym.wrappers.RecordVideo(env, **video_kwargs)
 
     start_time = time.time()
 

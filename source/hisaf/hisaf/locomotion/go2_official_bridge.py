@@ -92,14 +92,17 @@ class Go2FlatObsBuilder:
         locomotion_command_b: torch.Tensor,
         last_action: torch.Tensor,
     ) -> torch.Tensor:
-        joint_pos_rel = robot.data.joint_pos - robot.data.default_joint_pos
-        joint_vel_rel = robot.data.joint_vel - robot.data.default_joint_vel
+        # Isaac Lab 3.0: data properties are ProxyArrays; `.torch` is the zero-copy tensor view
+        # (mirrors isaaclab.envs.mdp.observations.{base_lin_vel, base_ang_vel, projected_gravity,
+        # joint_pos_rel, joint_vel_rel} in the pinned 3.0 checkout).
+        joint_pos_rel = robot.data.joint_pos.torch - robot.data.default_joint_pos.torch
+        joint_vel_rel = robot.data.joint_vel.torch - robot.data.default_joint_vel.torch
 
         obs = torch.cat(
             [
-                robot.data.root_lin_vel_b,
-                robot.data.root_ang_vel_b,
-                robot.data.projected_gravity_b,
+                robot.data.root_lin_vel_b.torch,
+                robot.data.root_ang_vel_b.torch,
+                robot.data.projected_gravity_b.torch,
                 locomotion_command_b,
                 joint_pos_rel,
                 joint_vel_rel,
@@ -253,7 +256,7 @@ class Go2OfficialJointPositionActionBridge:
 
         self.raw_actions[:] = raw_actions
 
-        offset = self.robot.data.default_joint_pos[:, self.joint_ids]
+        offset = self.robot.data.default_joint_pos.torch[:, self.joint_ids]
         processed = action_for_processing * self.scale + offset
 
         # Keep clip support explicit, but default None to match current Go2 cfg.
@@ -270,7 +273,7 @@ class Go2OfficialJointPositionActionBridge:
         """Return a full robot joint target tensor for DirectRLEnv debug/compatibility."""
 
         processed = self.process_actions(raw_actions)
-        target = self.robot.data.default_joint_pos.clone()
+        target = self.robot.data.default_joint_pos.torch.clone()
         target[:, self.joint_ids] = processed
         return target
 
@@ -279,9 +282,14 @@ class Go2OfficialJointPositionActionBridge:
 
         This is used by current DirectRLEnv integration because existing debug
         code stores a full locomotion_joint_pos_target tensor.
+
+        Isaac Lab 3.0 moved the joint command setters from Articulation to the
+        ActuatorCollection (``articulation.actuators.target_command.set_position_index``,
+        keyword-only); ``Articulation.set_joint_position_target`` is a deprecated
+        forwarder. The official JointPositionAction calls the same setter.
         """
 
-        self.robot.set_joint_position_target(target)
+        self.robot.actuators.target_command.set_position_index(value=target)
 
 
 class JointPDStandLocomotion:
@@ -292,7 +300,8 @@ class JointPDStandLocomotion:
 
     def act(self, robot, locomotion_command_b: torch.Tensor, last_action: torch.Tensor) -> torch.Tensor:
         del locomotion_command_b, last_action
-        return torch.zeros(robot.data.default_joint_pos.shape, device=robot.data.default_joint_pos.device)
+        default_joint_pos = robot.data.default_joint_pos.torch
+        return torch.zeros(default_joint_pos.shape, device=default_joint_pos.device)
 
 
 class IsaacLabOfficialGo2FlatLocomotion:

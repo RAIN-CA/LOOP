@@ -46,7 +46,7 @@ from hisaf.tasks.direct.go2_avoidance.go2_avoidance_v8_env import (
 def make_reasan_lidar_v2_cfg() -> MultiMeshRayCasterYawRotateCfg:
     """Fresh instance every call (never share/replace a cfg instance between task cfgs)."""
     return MultiMeshRayCasterYawRotateCfg(
-        prim_path="/World/envs/env_.*/Robot/base",
+        prim_path="/World/envs/env_[^/]+/Robot/base",
         update_period=0.0,  # recomputed lazily on each .data access (read once per step); never stale after reset
         offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 0.0)),  # REASAN raycaster_measure: base, zero offset
         ray_alignment="yaw",
@@ -56,10 +56,10 @@ def make_reasan_lidar_v2_cfg() -> MultiMeshRayCasterYawRotateCfg:
         debug_vis=False,
         mesh_prim_paths=[
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Obstacle", is_shared=False, merge_prim_meshes=True, track_mesh_transforms=True
+                prim_expr="/World/envs/env_[^/]+/Obstacle", is_shared=False, merge_prim_meshes=True, track_mesh_transforms=True
             ),
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Distractor.*", is_shared=False, merge_prim_meshes=True, track_mesh_transforms=True
+                prim_expr="/World/envs/env_[^/]+/Distractor[^/]*", is_shared=False, merge_prim_meshes=True, track_mesh_transforms=True
             ),
             MultiMeshRayCasterCfg.RaycastTargetCfg(
                 prim_expr="/World/ground", is_shared=True, merge_prim_meshes=True, track_mesh_transforms=False
@@ -83,8 +83,9 @@ class Go2AvoidanceEnvREASANv2(Go2AvoidanceEnvREASAN):
             f" | sensor=reasan_lidar_v2 (yaw-rotated directions, targets incl. Distractor.*, read after obstacle sync)"
         )
 
-    def _setup_scene(self):
-        super()._setup_scene()  # base scene (incl. the world-fixed reasan_lidar, kept but unused here)
+    def _setup_extra_sensors(self):
+        # Isaac Lab 3.0: added before cloning via the base-class hook (the base scene's
+        # world-fixed reasan_lidar is kept but unused here).
         lcfg = copy.deepcopy(self.cfg.reasan_lidar_v2)
         if not bool(getattr(self.cfg, "distractor_enabled", False)):
             lcfg.mesh_prim_paths = [
@@ -100,19 +101,19 @@ class Go2AvoidanceEnvREASANv2(Go2AvoidanceEnvREASAN):
         )
 
     def _build_reasan_proprio_and_ray(self) -> tuple[torch.Tensor, torch.Tensor]:
-        ang_vel_b = self.robot.data.root_com_ang_vel_b * 0.25
-        projected_gravity_b = self.robot.data.projected_gravity_b
+        ang_vel_b = self.robot.data.root_com_ang_vel_b.torch * 0.25
+        projected_gravity_b = self.robot.data.projected_gravity_b.torch
         self._reasan_cmd_buffer = compute_goal_directed_cmd_buffer(
             goal_pos_w=self.goal_pos_w,
-            root_pos_w=self.robot.data.root_pos_w,
-            root_quat_w=self.robot.data.root_quat_w,
+            root_pos_w=self.robot.data.root_pos_w.torch,
+            root_quat_w=self.robot.data.root_quat_w.torch,
             cmd_speed=float(getattr(self, "_reasan_cmd_speed", DEFAULT_CMD_SPEED)),
         )
         proprio = torch.cat([ang_vel_b, projected_gravity_b, self._reasan_cmd_buffer, self._reasan_high_actions], dim=-1)
 
         # identical to REASAN _augment_ray_obs(): distance from root, nan/inf -> 6, clip 6, min over 3 rings, clip 3, /3
-        ray_hits_w = self.reasan_lidar_v2.data.ray_hits_w
-        ray_dists = torch.norm(ray_hits_w - self.robot.data.root_pos_w[:, None, :], dim=-1)
+        ray_hits_w = self.reasan_lidar_v2.data.ray_hits_w.torch
+        ray_dists = torch.norm(ray_hits_w - self.robot.data.root_pos_w.torch[:, None, :], dim=-1)
         ray_dists = ray_dists.nan_to_num(nan=6.0, posinf=6.0, neginf=6.0).clip(min=0.0, max=6.0)
         actor_rays = ray_dists.reshape(self.num_envs, 3, 180).min(dim=1).values.clip(max=3.0) / 3.0
         return proprio, actor_rays
@@ -122,22 +123,22 @@ class Go2AvoidanceEnvREASANv2(Go2AvoidanceEnvREASAN):
         dt = float(self.cfg.sim.dt * self.cfg.decimation)
         self._update_dynamic_obstacles(dt)
         if bool(getattr(self.cfg, "distractor_enabled", False)) and hasattr(self, "distractors") and len(self.distractors) > 0:
-            self._sync_distractors_to_sim(self.robot._ALL_INDICES)
+            self._sync_distractors_to_sim(self._all_env_ids)
         self._sync_obstacle_to_sim()  # P1-2: sync BEFORE the lidar read (parent: after -> one-step lag)
 
         proprio, actor_rays = self._build_reasan_proprio_and_ray()
         self._reasan_high_actions = self._reasan_filter.act(proprio, actor_rays).clone()
 
-        joint_pos_delta = self.robot.data.joint_pos - self.robot.data.default_joint_pos
+        joint_pos_delta = self.robot.data.joint_pos.torch - self.robot.data.default_joint_pos.torch
         action_scaled = self._reasan_loco.step(
             high_level_cmd=self._reasan_high_actions,
-            ang_vel_b=self.robot.data.root_com_ang_vel_b,
-            projected_gravity_b=self.robot.data.projected_gravity_b,
+            ang_vel_b=self.robot.data.root_com_ang_vel_b.torch,
+            projected_gravity_b=self.robot.data.projected_gravity_b.torch,
             joint_pos_delta=joint_pos_delta,
-            joint_vel=self.robot.data.joint_vel,
+            joint_vel=self.robot.data.joint_vel.torch,
             cmd_limits=self._reasan_filter.cmd_limits,
         )
-        self._reasan_joint_pos_target = (action_scaled + self.robot.data.default_joint_pos).clone()
+        self._reasan_joint_pos_target = (action_scaled + self.robot.data.default_joint_pos.torch).clone()
 
 
 # ---- task cfgs: V8 Scn cfgs verbatim + the v2 sensor (fresh instance per class) -------------------

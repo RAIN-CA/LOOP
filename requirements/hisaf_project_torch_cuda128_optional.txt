@@ -1,0 +1,10 @@
+# Optional PyTorch stack matching the audited local env.
+# Install only if the remote IsaacLab environment does not already provide torch.
+#
+# Suggested install command:
+#   python -m pip install -r requirements/hisaf_project_torch_cuda128_optional.txt \
+#     --index-url https://download.pytorch.org/whl/cu128
+
+torch==2.7.0
+torchvision==0.22.0
+torchaudio==2.7.0

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from isaaclab.utils import configclass
 
-from isaaclab_tasks.manager_based.locomotion.velocity.config.go2.flat_env_cfg import (
-    UnitreeGo2FlatEnvCfg,
-    UnitreeGo2FlatEnvCfg_PLAY,
-)
+# Isaac Lab 3.0 moved the velocity tasks to isaaclab_tasks.core.velocity (2.x: isaaclab_tasks.manager_based...).
+# The 3.0 Go2 flat cfg defaults to the Newton (MJWarp) physics backend; HiSAF keeps PhysX because the
+# frozen locomotion prior and every HiSAF avoidance task were trained/evaluated under PhysX.
+from isaaclab_tasks.core.velocity.config.go2.flat_env_cfg import UnitreeGo2FlatEnvCfg
 
 
 def _set_base_velocity_command_range(
@@ -38,6 +38,25 @@ def _enable_self_collisions(cfg):
         articulation_props=spawn.articulation_props.replace(enabled_self_collisions=True)))
 
 
+def _prefer_physx(cfg):
+    """Select the Isaac Sim PhysX preset when the upstream cfg exposes a physics PresetCfg."""
+    physics = getattr(getattr(cfg, "sim", None), "physics", None)
+    physx = getattr(physics, "isaacsim_physx", None)
+    if physics is not None and physx is not None and hasattr(physics, "default"):
+        physics.default = physx
+
+
+@configclass
+class UnitreeGo2FlatEnvCfg_PLAY(UnitreeGo2FlatEnvCfg):
+    """Play variant (the 2.x upstream class was removed in 3.0; same overrides as the old one)."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.scene.num_envs = 50
+        self.scene.env_spacing = 2.5
+        self.observations.policy.enable_corruption = False
+
+
 @configclass
 class HiSAFGo2FlatLocomotionBasicEnvCfg(UnitreeGo2FlatEnvCfg):
     """HiSAF mirror of IsaacLab official Unitree Go2 flat velocity-locomotion task.
@@ -48,6 +67,7 @@ class HiSAFGo2FlatLocomotionBasicEnvCfg(UnitreeGo2FlatEnvCfg):
 
     def __post_init__(self):
         super().__post_init__()
+        _prefer_physx(self)
         _enable_self_collisions(self)
 
         if hasattr(self.commands, "base_velocity"):
@@ -60,6 +80,7 @@ class HiSAFGo2FlatLocomotionBasicEnvCfg_PLAY(UnitreeGo2FlatEnvCfg_PLAY):
 
     def __post_init__(self):
         super().__post_init__()
+        _prefer_physx(self)
         _enable_self_collisions(self)
 
         if hasattr(self.commands, "base_velocity"):

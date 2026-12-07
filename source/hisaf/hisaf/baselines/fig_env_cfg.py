@@ -13,7 +13,7 @@ class Go2AvoidanceV8Scn17OracleCamEnvCfg(Go2AvoidanceV8Scn17OracleEnvCfg):
         prim_path="/World/TopdownCamera", update_period=0.0, height=720, width=1080,
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, clipping_range=(0.1, 40.0)),
-        offset=CameraCfg.OffsetCfg(pos=(4.0, -4.5, 3.2), rot=(0.6744, -0.2126, 0.2126, 0.6744), convention="world"),
+        offset=CameraCfg.OffsetCfg(pos=(4.0, -4.5, 3.2), rot=(-0.2126, 0.2126, 0.6744, 0.6744), convention="world"),
     )
 
 
@@ -28,5 +28,5 @@ class Go2AvoidanceV8Scn16OracleCamEnvCfg(Go2AvoidanceV8Scn16OracleEnvCfg):
         prim_path="/World/TopdownCamera", update_period=0.0, height=720, width=1080,
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, clipping_range=(0.1, 40.0)),
-        offset=CameraCfg.OffsetCfg(pos=(4.0, -4.5, 3.2), rot=(0.6744, -0.2126, 0.2126, 0.6744), convention="world"),
+        offset=CameraCfg.OffsetCfg(pos=(4.0, -4.5, 3.2), rot=(-0.2126, 0.2126, 0.6744, 0.6744), convention="world"),
     )

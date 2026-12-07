@@ -51,9 +51,9 @@ for pair in $QUEUE; do
   PREV=$(ls -1dt "$L"/*/ 2>/dev/null | head -1)
   ( common_env; model_env "$m"
     export HISAF_EXPERIMENT_SUFFIX="$SUF"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/train_bevsup.py \
+    "${HISAF_PY}" scripts/skrl/train_bevsup.py \
       --task "$TASK" \
-      --num_envs 1024 --max_iterations "$MAXIT" --seed "$sd" --headless $RV3
+      --num_envs 1024 --max_iterations "$MAXIT" --seed "$sd" $RV3
   ) > "/tmp/v5_${m}_s${sd}.log" 2>&1
   RC=$?
   NEW=$(ls -1dt "$L"/*/ 2>/dev/null | head -1)

@@ -1,0 +1,8 @@
+# Optional private editable git dependencies captured from the local env.
+# Keep this file private. Do not publish it publicly.
+#
+# Usually not required for core HiSAF training unless your current experiments
+# import these packages directly.
+
+-e git+ssh://git@github.com/RAIN-CA/AsyncViLLA.git@6b6c1a238a7ce634835e89e8d7f9873c79cd0dc9#egg=asyncvilla_isaaclab&subdirectory=asyncvilla_isaaclab/source/asyncvilla_isaaclab
+-e git+ssh://git@github.com/RAIN-CA/CoPilot-MambaNav.git@65165241f860b8f6b3139c74d0424da7349bf87c#egg=CoPilot_MambaNav&subdirectory=source/CoPilot_MambaNav

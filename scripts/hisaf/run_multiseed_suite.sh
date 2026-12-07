@@ -72,7 +72,7 @@ done
 echo "[实验1] 全部完成,用时 $(( ($(date +%s)-P1_T0)/60 )) 分钟"
 
 echo ""; echo ">>> 聚合实验1 -> ablation_multiseed_latest.{md,csv}"
-python3 - "$P1" << 'PY'
+"${HISAF_PY}" - "$P1" << 'PY'
 import json, glob, os, sys, csv, re, math
 from collections import defaultdict
 p1=sys.argv[1]
@@ -126,15 +126,15 @@ for row in "${ROWS[@]}"; do
     [ -f "$js" ] && { echo "[skip] $key speed=$sp"; continue; }
     P2_I=$((P2_I+1)); echo "[实验2 ${P2_I}/${P2_TOTAL}] ---- $key speed=$sp ---- (start $(date +%H:%M:%S))"
     (
-      if [ -n "$tcfg" ]; then export EXPERIMENT_CONFIG="$tcfg"; eval "$(python scripts/hisaf/export_experiment_config.py "$tcfg" eval)";
+      if [ -n "$tcfg" ]; then export EXPERIMENT_CONFIG="$tcfg"; eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$tcfg" eval)";
       else export HISAF_MODEL_TYPE="$mtype"; fi
       export HISAF_USE_TRANSFORMER_MODEL=1 HISAF_YAW_CONTROL_MODE=goal_heading
       export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
       export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0 HISAF_EVAL_SCENARIO="$SWEEP_SCENARIO"
-      "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+      "${HISAF_PY}" scripts/skrl/eval.py \
         --task "$SWEEP_TASK" --num_envs "$NUM_ENVS" --checkpoint "$ck" \
         --steps "$SWEEP_STEPS" --action_hold 1 --seed "$EVAL_SEED" \
-        --output_json "$js" --headless \
+        --output_json "$js" \
         env.force_scenario="$SWEEP_SCENARIO" \
         env.dynamic_obstacle_min_speed="$sp" env.dynamic_obstacle_max_speed="$sp" \
         env.success_road_tolerance_m=0.0 env.success_ignore_out_of_road=false env.hard_road_tolerance_m=0.0
@@ -144,7 +144,7 @@ done
 echo "[实验2] 全部完成,用时 $(( ($(date +%s)-P2_T0)/60 )) 分钟"
 
 echo ""; echo ">>> 聚合实验2 -> speed_sweep_multiseed_latest.{md,csv}"
-python3 - "$P2" << 'PY'
+"${HISAF_PY}" - "$P2" << 'PY'
 import json, glob, os, sys, csv, re, math
 from collections import defaultdict
 p2=sys.argv[1]

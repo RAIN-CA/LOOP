@@ -44,7 +44,7 @@ class Go2AvoidanceV8SyncCamEnv(Go2AvoidanceV8SyncEnv):
     def _debug_vis_callback(self, event):
         if not getattr(self, "_fig_arrows", False):
             return
-        t, q, s = self._arrow(self.robot.data.root_pos_w, self.robot.data.root_lin_vel_w, 0.6)
+        t, q, s = self._arrow(self.robot.data.root_pos_w.torch, self.robot.data.root_lin_vel_w.torch, 0.6)
         self._fig_robot_arrow.visualize(t, q, s)
         t, q, s = self._arrow(self.obstacle_pos_w, self.obstacle_vel_w, 1.2)
         self._fig_obs_arrow.visualize(t, q, s)

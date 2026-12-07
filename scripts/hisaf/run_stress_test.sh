@@ -35,11 +35,11 @@ run_one () {
     export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO="$scn"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+    "${HISAF_PY}" scripts/skrl/eval.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$SEED" \
       --target_episodes "$TARGET_EPISODES" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario="$scn" \
       env.dynamic_obstacle_min_speed="$speed" env.dynamic_obstacle_max_speed="$speed" \
       env.distractor_enabled=true
@@ -54,7 +54,7 @@ for scn in $SCENARIOS; do
 done
 
 # 汇总: 按场景分别呈现
-python3 - "$OUT" << 'PY'
+"${HISAF_PY}" - "$OUT" << 'PY'
 import json, glob, os, sys
 out=sys.argv[1]; agg={}
 for f in sorted(glob.glob(os.path.join(out,"json","*.json"))):

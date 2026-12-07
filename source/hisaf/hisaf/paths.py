@@ -56,7 +56,11 @@ def _resolve(name: str, default: str | None = None) -> str:
 
 
 HISAF_ROOT = Path(_resolve("HISAF_ROOT"))
-ISAACLAB_ROOT = Path(_resolve("ISAACLAB_ROOT"))
+# Isaac Lab 3.0: the project-local checkout that owns the uv environment
+# (scripts/setup/01_setup_isaaclab3_env.sh). Optional since 3.0 -- scripts call the
+# venv python directly instead of `isaaclab.sh -p`.
+ISAACLAB_ROOT = Path(_resolve("ISAACLAB_ROOT", default=str(HISAF_ROOT / "third_party" / "IsaacLab")))
+ISAACLAB_VENV_PYTHON = ISAACLAB_ROOT / ".venv" / "bin" / "python"
 
 _LOCOMOTION_POLICY_REL = _resolve(
     "LOCOMOTION_POLICY_REL",

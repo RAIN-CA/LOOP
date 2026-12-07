@@ -79,12 +79,12 @@ for seed in $SEEDS; do
     (
       set_v8_env
       export HISAF_EVAL_SCENARIO=$scn
-      "${ISAACLAB_ROOT}/isaaclab.sh" -p "$EVAL_ENTRY" --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" --headless env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true $EXTRA_HYDRA
+      "${HISAF_PY}" "$EVAL_ENTRY" --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true $EXTRA_HYDRA
     ) > "$log" 2>&1 || echo "  [WARN] failed scn$scn seed$seed (see $log)"
   done
 done
 
-python3 - "$OUT" "$MODEL" "$V61DIR" "$V6DIR" "$SEEDS" "$SCENARIOS" << 'PY'
+"${HISAF_PY}" - "$OUT" "$MODEL" "$V61DIR" "$V6DIR" "$SEEDS" "$SCENARIOS" << 'PY'
 import json, os, sys, statistics
 out, model, v61dir, v6dir = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 seeds = sys.argv[5].split(); scns = sys.argv[6].split()

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /home/dion/workplace/HiSAF/hisaf
+exec bash ./play.sh "$@"

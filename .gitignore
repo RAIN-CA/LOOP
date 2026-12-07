@@ -31,3 +31,8 @@ third_party/
 *.pdf
 *.log
 PROJECT_TREE_*.txt
+
+# Isaac Lab 3.0 / uv environment (2026-12): machine-local, rebuilt by scripts/setup/01_setup_isaaclab3_env.sh
+hisaf_paths.env
+.venv/
+third_party/IsaacLab/

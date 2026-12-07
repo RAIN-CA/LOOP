@@ -5,7 +5,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/scripts/hisaf/_hisaf_boot
 
 CONFIG="${CONFIG:-configs/experiments/eval_multi_dynamic_final.yaml}"
 if [ -f "$CONFIG" ]; then
-  eval "$(python scripts/hisaf/export_experiment_config.py "$CONFIG" play)"
+  eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$CONFIG" play)"
 fi
 
 TASK="${TASK:-Isaac-HiSAF-Go2-Avoidance-MultiDynamic-VelHist-Direct-v0}"
@@ -57,12 +57,12 @@ case "$MODE" in
   test|headless|h|smoke)
     export HEADLESS=1
     MAX_STEPS="${ARG4:-${MAX_STEPS:-300}}"
-    HEADLESS_ARGS=(--headless)
+    HEADLESS_ARGS=()
     ;;
   gui|vis|visual|v)
     export HEADLESS=0
     MAX_STEPS="${ARG4:-${MAX_STEPS:-3000}}"
-    HEADLESS_ARGS=()
+    HEADLESS_ARGS=(--viz kit)   # Isaac Lab 3.0: viewport on request only
     ;;
   *)
     echo "[HiSAF][ERROR] Unknown mode: $MODE"
@@ -109,7 +109,7 @@ echo "CHECKPOINT=$CHECKPOINT"
 echo "LOG=$LOG"
 echo "============================================================"
 
-exec "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/play.py \
+exec "${HISAF_PY}" scripts/skrl/play.py \
   --task "$TASK" \
   --num_envs "$NUM_ENVS" \
   --checkpoint "$CHECKPOINT" \

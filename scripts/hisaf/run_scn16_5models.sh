@@ -53,11 +53,11 @@ run_one () {
     export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO="$SCN"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+    "${HISAF_PY}" scripts/skrl/eval.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$SEED" \
       --target_episodes "$TARGET_EPISODES" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario="$SCN" \
       env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" \
       env.distractor_enabled=true
@@ -75,7 +75,7 @@ run_one "joint_no_vel_no_roll"       "$JOINT"  "configurable" 0 0 0 none 1
 
 echo ""
 echo "=== 汇总: 场景16 (OOD斜向随机) 5模型对比 ==="
-python3 - "$OUT" << 'PY'
+"${HISAF_PY}" - "$OUT" << 'PY'
 import json, glob, os, sys
 out=sys.argv[1]; rows={}
 order=["full","no_velocity_token","no_future_rollout","no_goal_cross_attn_decoder","joint_no_vel_no_roll"]

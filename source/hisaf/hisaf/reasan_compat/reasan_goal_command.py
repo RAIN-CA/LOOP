@@ -29,7 +29,7 @@ GOAL_REACHED_RADIUS = 0.5  # 与REASAN原版一致
 def compute_goal_directed_cmd_buffer(
     goal_pos_w: torch.Tensor,      # (num_envs, 3) 世界坐标系目标位置
     root_pos_w: torch.Tensor,      # (num_envs, 3) 机器人当前位置
-    root_quat_w: torch.Tensor,     # (num_envs, 4) 机器人当前姿态四元数(wxyz)
+    root_quat_w: torch.Tensor,     # (num_envs, 4) 机器人当前姿态四元数(Isaac Lab 3.0: xyzw)
     cmd_speed: float = DEFAULT_CMD_SPEED,
 ) -> torch.Tensor:
     """返回(num_envs, 3)的cmd_buffer,格式与REASAN训练时generate_commands()

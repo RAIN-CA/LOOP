@@ -30,10 +30,10 @@ for scn in ${SCNS:-16 18}; do
     export HISAF_BEV_XMIN=-2.0 HISAF_BEV_XMAX=2.0 HISAF_BEV_YMIN=-2.0 HISAF_BEV_YMAX=2.0
     export HISAF_PROBE_DUMP_DIR="$OUT/dump_scn${scn}" HISAF_PROBE_DUMP_N=24
     export MODEL_TYPE="$HISAF_MODEL_TYPE"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py --task "$(task_of "$scn")" --num_envs 256 --checkpoint "$CKPT" --steps 800 --action_hold 1 --seed 42 --target_episodes 600 --output_json "$json" --headless env.force_scenario=$scn env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
+    "${HISAF_PY}" scripts/skrl/eval_bevsup.py --task "$(task_of "$scn")" --num_envs 256 --checkpoint "$CKPT" --steps 800 --action_hold 1 --seed 42 --target_episodes 600 --output_json "$json" env.force_scenario=$scn env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
   ) > "$OUT/scn${scn}.log" 2>&1 || echo "[WARN] scn$scn failed (see $OUT/scn${scn}.log)"
   echo "-- probe rows:"
   cat "${json%.json}_probe.json" 2>/dev/null || tail -8 "$OUT/scn${scn}.log"
   echo ""
 done
-echo ">>> probe done. 渲染: python3 scripts/hisaf/render_rollout_viz_v5.py outputs/v5_eval/probe/dump_scn16"
+echo ">>> probe done. 渲染: "${HISAF_PY}" scripts/hisaf/render_rollout_viz_v5.py outputs/v5_eval/probe/dump_scn16"

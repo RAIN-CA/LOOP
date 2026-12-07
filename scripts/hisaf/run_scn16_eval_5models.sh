@@ -82,11 +82,11 @@ run_one () {
     export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO=16
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+    "${HISAF_PY}" scripts/skrl/eval.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$seed" \
       --target_episodes "$TARGET_EP" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario=16 \
       env.dynamic_obstacle_min_speed="$SPEED_MIN" \
       env.dynamic_obstacle_max_speed="$SPEED_MAX" \
@@ -102,7 +102,7 @@ for seed in $SEEDS; do
   run_one "joint"                       "$CKPT_joint"  "$seed"
 done
 
-python3 - "$OUT" "$SEEDS" << 'PY'
+"${HISAF_PY}" - "$OUT" "$SEEDS" << 'PY'
 import json, glob, os, sys, statistics
 out=sys.argv[1]; seeds=sys.argv[2].split()
 models=["full","no_velocity_token","no_future_rollout","no_goal_cross_attn_decoder","joint"]

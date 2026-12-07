@@ -3,7 +3,7 @@
 # 正式:  bash scripts/hisaf/train_c2_ray.sh                       (QUEUE 默认 c2ray:42)
 # 冒烟:  MAXIT=20 ARCHIVE=0 bash scripts/hisaf/train_c2_ray.sh
 set -uo pipefail
-python -c "import sys; assert 'env_isaaclab' in sys.executable, '[ABORT] run inside conda env_isaaclab'" || exit 1
+# (Isaac Lab 3.0: the interpreter is ${HISAF_PY} from _hisaf_bootstrap.sh; no conda env check needed)
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/_hisaf_bootstrap.sh
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 QUEUE="${QUEUE:-c2ray:42}"
@@ -50,7 +50,7 @@ for pair in $QUEUE; do
   T0=$SECONDS
   ( common_env
     export HISAF_EXPERIMENT_SUFFIX="$SUF"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/train_baseline.py --task "$TASK" --num_envs "$NUM_ENVS" --max_iterations "$MAXIT" --seed "$sd" --headless $RV3
+    "${HISAF_PY}" scripts/skrl/train_baseline.py --task "$TASK" --num_envs "$NUM_ENVS" --max_iterations "$MAXIT" --seed "$sd" $RV3
   ) > "/tmp/c2_${m}_s${sd}.log" 2>&1
   RC=$?
   WALL=$((SECONDS-T0))

@@ -61,13 +61,13 @@ for seed in $SEEDS; do
         export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
         export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
         export HISAF_EVAL_SCENARIO=$scn
-        "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$(ckpt_of "$m")" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" --headless env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true
+        "${HISAF_PY}" scripts/skrl/eval_bevsup.py --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$(ckpt_of "$m")" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true
       ) > "$log" 2>&1 || echo "  [WARN] failed $m scn$scn seed$seed (see $log)"
     done
   done
 done
 
-python3 - "$OUT" "$SEEDS" "$MODELS" "$SCENARIOS" "$SPEED_MIN" "$SPEED_MAX" "$ACTION_HOLD" << 'PY'
+"${HISAF_PY}" - "$OUT" "$SEEDS" "$MODELS" "$SCENARIOS" "$SPEED_MIN" "$SPEED_MAX" "$ACTION_HOLD" << 'PY'
 import json, os, sys, statistics
 out=sys.argv[1]; seeds=sys.argv[2].split(); models=sys.argv[3].split(); scns=sys.argv[4].split()
 smin, smax, hold = sys.argv[5], sys.argv[6], sys.argv[7]

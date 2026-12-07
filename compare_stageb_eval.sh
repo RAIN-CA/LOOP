@@ -169,7 +169,7 @@ for round in $(seq 1 "$ROUNDS"); do
   run_one_eval "stageB8000" "$STAGEB_CKPT" "$round" "$seed"
 done
 
-python - <<'PY' "$OUT_ROOT" "$RAW_CSV" "$SUMMARY_CSV" "$AGG_CSV" "$REPORT"
+"${HISAF_PY}" - <<'PY' "$OUT_ROOT" "$RAW_CSV" "$SUMMARY_CSV" "$AGG_CSV" "$REPORT"
 from __future__ import annotations
 
 import csv

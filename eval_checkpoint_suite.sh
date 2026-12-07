@@ -27,7 +27,7 @@ case "$MODE" in
     ROUNDS="${ROUNDS:-5}"
     ;;
   help|-h|--help)
-    python scripts/hisaf/cached_eval_suite.py --help
+    "${HISAF_PY}" scripts/hisaf/cached_eval_suite.py --help
     exit 0
     ;;
   *)
@@ -37,7 +37,7 @@ case "$MODE" in
     ;;
 esac
 
-python scripts/hisaf/cached_eval_suite.py \
+"${HISAF_PY}" scripts/hisaf/cached_eval_suite.py \
   --registry "${MODEL_REGISTRY:-configs/eval/stageb_model_registry.csv}" \
   --labels "${MODEL_LABELS:-final8000,stageB_flexible_x4}" \
   --baseline-label "${BASELINE_LABEL:-final8000}" \

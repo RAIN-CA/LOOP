@@ -5,6 +5,12 @@ import math
 
 import torch
 
+import sys
+
+from hisaf.compat import strip_legacy_launcher_flags  # Isaac Lab 3.0: drop 2.x --headless/--enable_cameras flags
+
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
+
 from isaaclab.app import AppLauncher
 
 
@@ -35,7 +41,7 @@ class SimpleSensorAvoidancePolicy:
     @torch.no_grad()
     def __call__(self, env):
         uenv = env.unwrapped
-        root_pos = uenv.robot.data.root_pos_w
+        root_pos = uenv.robot.data.root_pos_w.torch
 
         rel = uenv.obstacle_pos_w[:, :2] - root_pos[:, :2]
         dist = torch.norm(rel, dim=-1)
@@ -106,10 +112,10 @@ def main():
         if args.debug_interval > 0 and step % args.debug_interval == 0:
             uenv = env.unwrapped
             env_id = 0
-            root_pos = uenv.robot.data.root_pos_w[env_id].detach().cpu().tolist()
-            root_vel = uenv.robot.data.root_lin_vel_w[env_id].detach().cpu().tolist()
+            root_pos = uenv.robot.data.root_pos_w.torch[env_id].detach().cpu().tolist()
+            root_vel = uenv.robot.data.root_lin_vel_w.torch[env_id].detach().cpu().tolist()
             cmd = uenv.locomotion_command_w[env_id].detach().cpu().tolist()
-            rel_obs = (uenv.obstacle_pos_w[env_id] - uenv.robot.data.root_pos_w[env_id]).detach().cpu().tolist()
+            rel_obs = (uenv.obstacle_pos_w[env_id] - uenv.robot.data.root_pos_w.torch[env_id]).detach().cpu().tolist()
             scenario = int(uenv.scenario_ids[env_id].detach().cpu().item())
 
             print(

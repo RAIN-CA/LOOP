@@ -59,11 +59,11 @@ for m in $MODELS; do
       export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
       export HISAF_EVAL_SCENARIO=16
       unset HISAF_PROBE_ROLLOUT HISAF_BEV_SUP 2>/dev/null || true
-      "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py \
+      "${HISAF_PY}" scripts/skrl/eval_bevsup.py \
         --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
         --steps "$STEPS" --action_hold 1 --seed "$SEED" \
         --target_episodes "$TARGET_EP" \
-        --output_json "$json" --headless \
+        --output_json "$json" \
         env.force_scenario=16 \
         env.dynamic_obstacle_min_speed="$SPEED_MIN" \
         env.dynamic_obstacle_max_speed="$SPEED_MAX" \
@@ -72,7 +72,7 @@ for m in $MODELS; do
   done
 done
 
-python3 - "$OUT" "$MODELS" "$CKPT_STEPS" << 'PY'
+"${HISAF_PY}" - "$OUT" "$MODELS" "$CKPT_STEPS" << 'PY'
 import json, os, sys
 out=sys.argv[1]; models=sys.argv[2].split(); steps=sys.argv[3].split()
 print("\n场景16 碰撞率% (行=模型, 列=训练step; 括号=success%)")

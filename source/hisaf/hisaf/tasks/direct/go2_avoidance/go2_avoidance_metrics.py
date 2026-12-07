@@ -106,7 +106,7 @@ def init_hisaf_metrics(env) -> None:
 
 
 def _compute_step_metrics(env, reward: torch.Tensor) -> dict[str, float]:
-    root_pos = env.robot.data.root_pos_w
+    root_pos = env.robot.data.root_pos_w.torch
     to_goal = env.goal_pos_w[:, :2] - root_pos[:, :2]
     goal_dist = torch.norm(to_goal, dim=-1).clamp_min(1.0e-6)
     goal_dir = getattr(env, "command_dir_w", to_goal / goal_dist.unsqueeze(-1))
@@ -143,7 +143,7 @@ def _compute_step_metrics(env, reward: torch.Tensor) -> dict[str, float]:
     interaction_zone = path_relevant & (dist_to_obstacle < interaction_radius)
     observe_but_not_interact = path_relevant & (~interaction_zone)
 
-    robot_speed_along_goal = torch.sum(env.robot.data.root_lin_vel_w[:, :2] * goal_dir, dim=-1).clamp_min(
+    robot_speed_along_goal = torch.sum(env.robot.data.root_lin_vel_w.torch[:, :2] * goal_dir, dim=-1).clamp_min(
         float(getattr(env.cfg, "dynamic_time_min_robot_speed", 0.25))
     )
     t_robot = obstacle_along_goal.clamp_min(0.0) / robot_speed_along_goal

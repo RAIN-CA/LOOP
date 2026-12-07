@@ -42,9 +42,9 @@ if [ "$SYNC" = "1" ]; then
 else
   TASK="Isaac-HiSAF-Go2-Avoidance-VelHist-Scn19OracleV8-Direct-v0"
 fi
-case "$MODE" in test|headless|h) HL=(--headless);; *) HL=();; esac
+case "$MODE" in test|headless|h) HL=();; *) HL=(--viz kit);; esac   # 3.0: GUI = --viz kit
 echo "== play scn19: MODEL=$MODEL seed=$SEED_TRAIN fence_y=$FENCE_Y speed=[$SPEED_MIN,$SPEED_MAX] sync=$SYNC task=$TASK"
-"${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_baseline.py \
+"${HISAF_PY}" scripts/skrl/eval_baseline.py \
   --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" --steps "$STEPS" \
   --action_hold 1 --seed 42 --target_episodes 300 --output_json /tmp/scn19_play.json "${HL[@]}" \
   env.force_scenario=19 env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true

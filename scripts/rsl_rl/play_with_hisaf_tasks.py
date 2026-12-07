@@ -1,35 +1,19 @@
+"""Play a Go2 locomotion-prior checkpoint with RSL-RL through the Isaac Lab 3.0 unified entrypoint.
+
+``isaaclab play --rl_library rsl_rl --task <task> --checkpoint <path|latest|best>`` (3.0 unified CLI).
+Pass ``--viz kit`` for the viewport; headless is the default.
+"""
+
 from __future__ import annotations
 
-import runpy
 import sys
-import tempfile
-from pathlib import Path
 
+from hisaf.compat import strip_legacy_launcher_flags
 
-from hisaf.paths import ISAACLAB_RSL_DIR
-ISAACLAB_RSL_PLAY = ISAACLAB_RSL_DIR / "play.py"
+import hisaf.tasks  # noqa: F401
+from isaaclab.cli import play
 
-if not ISAACLAB_RSL_PLAY.exists():
-    raise FileNotFoundError(ISAACLAB_RSL_PLAY)
-
-sys.path.insert(0, str(ISAACLAB_RSL_DIR))
-
-src = ISAACLAB_RSL_PLAY.read_text()
-
-needle = "import isaaclab_tasks  # noqa: F401\n"
-inject = (
-    "import isaaclab_tasks  # noqa: F401\n"
-    "import hisaf  # noqa: F401\n"
-    "import hisaf.tasks  # noqa: F401\n"
-)
-
-if needle not in src:
-    raise RuntimeError("Could not find import isaaclab_tasks line in official RSL-RL play.py")
-
-src = src.replace(needle, inject, 1)
-
-with tempfile.NamedTemporaryFile("w", suffix="_hisaf_rsl_play.py", delete=False) as f:
-    f.write(src)
-    tmp_path = Path(f.name)
-
-runpy.run_path(str(tmp_path), run_name="__main__")
+argv, _ = strip_legacy_launcher_flags(sys.argv[1:])
+if "--rl_library" not in argv:
+    argv = ["--rl_library", "rsl_rl", *argv]
+play(argv)

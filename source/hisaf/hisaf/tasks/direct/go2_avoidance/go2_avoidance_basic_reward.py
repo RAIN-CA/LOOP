@@ -64,7 +64,7 @@ def compute_basic_abs_reward(env) -> torch.Tensor:
     """
 
     cfg = env.cfg
-    root_pos = env.robot.data.root_pos_w
+    root_pos = env.robot.data.root_pos_w.torch
 
     env._compute_goal_command()
 
@@ -143,7 +143,7 @@ def compute_basic_abs_reward(env) -> torch.Tensor:
     interaction_zone = path_relevant_state & (dist_to_obstacle < interaction_radius)
     observe_but_not_interact = path_relevant_state & (~interaction_zone)
 
-    robot_vel_xy = env.robot.data.root_lin_vel_w[:, :2]
+    robot_vel_xy = env.robot.data.root_lin_vel_w.torch[:, :2]
     robot_speed_along_goal = torch.sum(robot_vel_xy * goal_dir, dim=-1).clamp_min(
         float(cfg.dynamic_time_min_robot_speed)
     )
@@ -343,7 +343,7 @@ def compute_basic_abs_reward(env) -> torch.Tensor:
     robot_radius = float(cfg.algo_robot_radius)
     obs_radius = logical_radius
     candidate_forward_speed = torch.clamp(
-        torch.sum(env.robot.data.root_lin_vel_w[:, :2] * goal_dir, dim=-1),
+        torch.sum(env.robot.data.root_lin_vel_w.torch[:, :2] * goal_dir, dim=-1),
         min=float(cfg.dynamic_time_min_robot_speed),
         max=float(cfg.max_command_vx),
     )
@@ -490,7 +490,7 @@ def compute_multidynamic_stage_b_basic_reward(env) -> torch.Tensor:
     """
 
     cfg = env.cfg
-    root_pos = env.robot.data.root_pos_w
+    root_pos = env.robot.data.root_pos_w.torch
 
     env._compute_goal_command()
 
@@ -581,7 +581,7 @@ def compute_multidynamic_stage_b_flexible_single_anchor_reward(env) -> torch.Ten
 
     cfg = env.cfg
     device = env.device
-    root_pos = env.robot.data.root_pos_w
+    root_pos = env.robot.data.root_pos_w.torch
 
     env._compute_goal_command()
 

@@ -1,37 +1,25 @@
+"""Train the Go2 locomotion prior with RSL-RL through the Isaac Lab 3.0 unified entrypoint.
+
+Isaac Lab 3.0 removed scripts/reinforcement_learning/rsl_rl/train.py; the unified command is
+``isaaclab train --rl_library rsl_rl ...`` (docs: migration guide, "Reinforcement Learning CLI
+Entrypoints"). HiSAF tasks are registered through the ``isaaclab.tasks`` entry point of the
+hisaf package (setup.py), and imported here explicitly as well.
+
+Usage (same arguments as the 2.x wrapper, minus ``--headless`` which is now the default):
+    python scripts/rsl_rl/train_with_hisaf_tasks.py --task Isaac-HiSAF-Go2-Flat-Locomotion-Basic-2ms-v0 \
+        --num_envs 4096 --max_iterations 3000 --seed 42
+"""
+
 from __future__ import annotations
 
-import runpy
 import sys
-import tempfile
-from pathlib import Path
 
+from hisaf.compat import strip_legacy_launcher_flags
 
-from hisaf.paths import ISAACLAB_RSL_DIR
-ISAACLAB_RSL_TRAIN = ISAACLAB_RSL_DIR / "train.py"
+import hisaf.tasks  # noqa: F401
+from isaaclab.cli import train
 
-if not ISAACLAB_RSL_TRAIN.exists():
-    raise FileNotFoundError(ISAACLAB_RSL_TRAIN)
-
-# Official train.py imports sibling cli_args.py as "import cli_args".
-# When launched through this wrapper, we must expose the official script dir.
-sys.path.insert(0, str(ISAACLAB_RSL_DIR))
-
-src = ISAACLAB_RSL_TRAIN.read_text()
-
-needle = "import isaaclab_tasks  # noqa: F401\n"
-inject = (
-    "import isaaclab_tasks  # noqa: F401\n"
-    "import hisaf  # noqa: F401\n"
-    "import hisaf.tasks  # noqa: F401\n"
-)
-
-if needle not in src:
-    raise RuntimeError("Could not find import isaaclab_tasks line in official RSL-RL train.py")
-
-src = src.replace(needle, inject, 1)
-
-with tempfile.NamedTemporaryFile("w", suffix="_hisaf_rsl_train.py", delete=False) as f:
-    f.write(src)
-    tmp_path = Path(f.name)
-
-runpy.run_path(str(tmp_path), run_name="__main__")
+argv, _ = strip_legacy_launcher_flags(sys.argv[1:])
+if "--rl_library" not in argv:
+    argv = ["--rl_library", "rsl_rl", *argv]
+train(argv)

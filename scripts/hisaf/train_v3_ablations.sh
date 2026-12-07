@@ -46,9 +46,9 @@ for m in $MODELS; do
   (
     common_env
     model_env "$m"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/train_bevsup.py \
+    "${HISAF_PY}" scripts/skrl/train_bevsup.py \
       --task "Isaac-HiSAF-Go2-Avoidance-VelHist-DangerActiveStable-Direct-v0" \
-      --num_envs 1024 --max_iterations 10000 --seed 42 --headless $RV3
+      --num_envs 1024 --max_iterations 10000 --seed 42 $RV3
   ) > "/tmp/v3_abl_${m}.log" 2>&1
   RC=$?
   NEW=$(ls -1dt "$L"/*/ 2>/dev/null | head -1)

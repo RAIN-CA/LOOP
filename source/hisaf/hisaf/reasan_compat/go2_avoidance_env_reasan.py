@@ -71,7 +71,7 @@ class Go2AvoidanceEnvREASAN(Go2AvoidanceEnv):
         # 目标朝向指令(简化版Navigation),对应REASAN self._cmd_buffer的角色。
         # 当前先用"固定朝正前方"的占位实现,后续替换为真正的目标点朝向计算。
         self._reasan_cmd_buffer = torch.zeros(self.num_envs, 3, device=self.device)
-        self._reasan_joint_pos_target = self.robot.data.default_joint_pos.clone()
+        self._reasan_joint_pos_target = self.robot.data.default_joint_pos.torch.clone()
 
         # _get_dones()终止判定快照,详见_get_dones()覆盖方法的说明。
         # 已实测确认(episode_length_buf在terminated的同一step被清零到0):
@@ -103,13 +103,13 @@ class Go2AvoidanceEnvREASAN(Go2AvoidanceEnv):
         自己的self.goal_pos_w(在_reset_idx里由HiSAF场景逻辑设定,
         整个episode内固定,这次评估不需要再额外自己维护一个目标点)。
         """
-        ang_vel_b = self.robot.data.root_com_ang_vel_b * 0.25
-        projected_gravity_b = self.robot.data.projected_gravity_b
+        ang_vel_b = self.robot.data.root_com_ang_vel_b.torch * 0.25
+        projected_gravity_b = self.robot.data.projected_gravity_b.torch
 
         self._reasan_cmd_buffer = compute_goal_directed_cmd_buffer(
             goal_pos_w=self.goal_pos_w,
-            root_pos_w=self.robot.data.root_pos_w,
-            root_quat_w=self.robot.data.root_quat_w,
+            root_pos_w=self.robot.data.root_pos_w.torch,
+            root_quat_w=self.robot.data.root_quat_w.torch,
         )
 
         proprio = torch.cat(
@@ -117,8 +117,8 @@ class Go2AvoidanceEnvREASAN(Go2AvoidanceEnv):
             dim=-1,
         )
 
-        ray_hits_w = self.reasan_lidar.data.ray_hits_w
-        ray_dists = torch.norm(ray_hits_w - self.robot.data.root_pos_w[:, None, :], dim=-1)
+        ray_hits_w = self.reasan_lidar.data.ray_hits_w.torch
+        ray_dists = torch.norm(ray_hits_w - self.robot.data.root_pos_w.torch[:, None, :], dim=-1)
         ray_dists = ray_dists.nan_to_num(nan=6.0, posinf=6.0, neginf=6.0).clip(min=0.0, max=6.0)
         actor_rays = ray_dists.reshape(self.num_envs, 3, 180).min(dim=1).values.clip(max=3.0) / 3.0
 
@@ -144,27 +144,27 @@ class Go2AvoidanceEnvREASAN(Go2AvoidanceEnv):
         # 一次性切断传播,不需要给下游每一处操作都包inference_mode()。
         self._reasan_high_actions = self._reasan_filter.act(proprio, actor_rays).clone()
 
-        joint_pos_delta = self.robot.data.joint_pos - self.robot.data.default_joint_pos
-        joint_vel = self.robot.data.joint_vel
+        joint_pos_delta = self.robot.data.joint_pos.torch - self.robot.data.default_joint_pos.torch
+        joint_vel = self.robot.data.joint_vel.torch
 
         action_scaled = self._reasan_loco.step(
             high_level_cmd=self._reasan_high_actions,
-            ang_vel_b=self.robot.data.root_com_ang_vel_b,
-            projected_gravity_b=self.robot.data.projected_gravity_b,
+            ang_vel_b=self.robot.data.root_com_ang_vel_b.torch,
+            projected_gravity_b=self.robot.data.projected_gravity_b.torch,
             joint_pos_delta=joint_pos_delta,
             joint_vel=joint_vel,
             cmd_limits=self._reasan_filter.cmd_limits,
         )
         # 同上: action_scaled来自ReasanLocomotionAdapter.step()(同样被
         # inference_mode包裹),同样需要clone()切断推理张量属性传播。
-        self._reasan_joint_pos_target = (action_scaled + self.robot.data.default_joint_pos).clone()
+        self._reasan_joint_pos_target = (action_scaled + self.robot.data.default_joint_pos.torch).clone()
 
         self._sync_obstacle_to_sim()
 
     def _apply_action(self):
         # 每个env step会被调用decimation次,这里只做廉价的重复写入
         # (幂等操作,不含任何LSTM前向计算),与REASAN原版结构一致。
-        self.robot.set_joint_position_target(self._reasan_joint_pos_target)
+        self.robot.actuators.target_command.set_position_index(value=self._reasan_joint_pos_target)
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         """覆盖此方法,在super()._get_dones()计算完终止判定的同一时刻,
@@ -186,7 +186,7 @@ class Go2AvoidanceEnvREASAN(Go2AvoidanceEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = self._all_env_ids
 
         self._reasan_filter.reset(env_ids)
         self._reasan_loco.reset(env_ids)

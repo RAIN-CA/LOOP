@@ -21,12 +21,12 @@ mkdir -p "$OUT"
   export HISAF_PROBE_APPLY_SIGMOID=0 HISAF_PROBE_PRED_FROM_TAIL=1
   export HISAF_PROBE_DUMP_DIR="$OUT/dump_scn16" HISAF_PROBE_DUMP_N=16
   export MODEL_TYPE="$HISAF_MODEL_TYPE"
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracle-Direct-v0" --num_envs 256 --checkpoint "$CKPT" --steps 500 --action_hold 1 --seed 42 --target_episodes 400 --output_json "$OUT/tailcheck_scn16.json" --headless env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
+  "${HISAF_PY}" scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracle-Direct-v0" --num_envs 256 --checkpoint "$CKPT" --steps 500 --action_hold 1 --seed 42 --target_episodes 400 --output_json "$OUT/tailcheck_scn16.json" env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
 ) > "$OUT/scn16.log" 2>&1 || echo "[WARN] eval failed (see $OUT/scn16.log)"
 echo "-- r(tail, Fw) rows (通过标准: 显著高于r_CF且k越大差越大):"
 cat "$OUT/tailcheck_scn16_probe.json" 2>/dev/null || tail -8 "$OUT/scn16.log"
-python3 scripts/hisaf/render_rollout_viz_v5.py "$OUT/dump_scn16"
-python3 - << 'PY'
+"${HISAF_PY}" scripts/hisaf/render_rollout_viz_v5.py "$OUT/dump_scn16"
+"${HISAF_PY}" - << 'PY'
 import glob
 import numpy as np
 fs = sorted(glob.glob("outputs/v6_eval/oracle_check/dump_scn16/sample_*.npz"))[:6]

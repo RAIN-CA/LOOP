@@ -10,7 +10,7 @@ command, and reports:
 
 Usage (server):
   source scripts/hisaf/_hisaf_bootstrap.sh
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/hisaf/check_v8_scan.py --num_envs 16 --steps 200 --headless --dump_dir outputs/v8_check/dump
+  "${HISAF_PY}" scripts/hisaf/check_v8_scan.py --num_envs 16 --steps 200 --dump_dir outputs/v8_check/dump
 """
 
 from __future__ import annotations
@@ -18,6 +18,12 @@ from __future__ import annotations
 import argparse
 import os
 import time
+
+import sys
+
+from hisaf.compat import strip_legacy_launcher_flags  # Isaac Lab 3.0: drop 2.x --headless/--enable_cameras flags
+
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
 
 from isaaclab.app import AppLauncher
 
@@ -92,8 +98,8 @@ def main():
     assert int(o.shape[-1]) == int(env_cfg.observation_space), "obs width mismatch"
     lid = getattr(uenv, "hisaf_lidar", None)
     if lid is not None:
-        print(f"[V8CHECK] lidar num_rays={lid.num_rays} ray_hits_w={tuple(lid.data.ray_hits_w.shape)}")
-    base_z = (uenv.robot.data.root_pos_w[:, 2] - uenv.scene.env_origins[:, 2])
+        print(f"[V8CHECK] lidar num_rays={lid.num_rays} ray_hits_w={tuple(lid.data.ray_hits_w.torch.shape)}")
+    base_z = (uenv.robot.data.root_pos_w.torch[:, 2] - uenv.scene.env_origins[:, 2])
     print(f"[V8CHECK] base height above ground at reset: mean={base_z.mean().item():.3f} min={base_z.min().item():.3f} max={base_z.max().item():.3f}")
 
     N = uenv.num_envs

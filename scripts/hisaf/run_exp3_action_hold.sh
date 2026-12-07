@@ -82,7 +82,7 @@ for group in "${EXP3_GROUP_ARRAY[@]}"; do
   run_group "$group"
 done
 
-python scripts/hisaf/summarize_exp3_action_hold.py \
+"${HISAF_PY}" scripts/hisaf/summarize_exp3_action_hold.py \
   --pattern "suite_${STAMP}_exp3_action_hold_*"
 
 echo "============================================================"

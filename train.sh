@@ -9,7 +9,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/scripts/hisaf/_hisaf_boot
 mkdir -p tmp/stage_training_logs
 
 if [ -n "${EXPERIMENT_CONFIG:-}" ]; then
-  eval "$(python scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" train)"
+  eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" train)"
   export HISAF_EXPERIMENT_CONFIG_LOADED_TRAIN=1
 fi
 
@@ -85,12 +85,11 @@ run_stage_a() {
   HISAF_ENABLED_SCENARIOS="${STAGE_A_SCENARIOS}" \
   HISAF_EXPERIMENT_SUFFIX="${STAGE_A_SUFFIX}" \
   HISAF_SKRL_DEBUG_NONE=1 \
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/train.py \
+  "${HISAF_PY}" scripts/skrl/train.py \
     --task "${TASK}" \
     --num_envs "${NUM_ENVS}" \
     --max_iterations "${STAGE_A_ITERS}" \
     ${SEED:+--seed ${SEED}} \
-    --headless \
     2>&1 | tee "${STAGE_A_LOG}"
 }
 
@@ -131,12 +130,11 @@ run_stage_b() {
   HISAF_ENABLED_SCENARIOS="${STAGE_B_SCENARIOS}" \
   HISAF_EXPERIMENT_SUFFIX="${STAGE_B_SUFFIX}" \
   HISAF_SKRL_DEBUG_NONE=1 \
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/train.py \
+  "${HISAF_PY}" scripts/skrl/train.py \
     --task "${TASK}" \
     --num_envs "${NUM_ENVS}" \
     --max_iterations "${STAGE_B_ITERS}" \
     --checkpoint "${stage_a_ckpt}" \
-    --headless \
     2>&1 | tee "${STAGE_B_LOG}"
 }
 
@@ -190,7 +188,7 @@ echo "============================================================"
 plot_reward_curves_for_run() {
   local run_dir="$1"
   if [ -n "${run_dir:-}" ] && [ -d "${run_dir}/metrics" ]; then
-    python scripts/hisaf/plot_reward_training_curves.py --run-dir "${run_dir}" || true
+    "${HISAF_PY}" scripts/hisaf/plot_reward_training_curves.py --run-dir "${run_dir}" || true
   fi
 }
 

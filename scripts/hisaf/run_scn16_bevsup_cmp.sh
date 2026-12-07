@@ -79,11 +79,11 @@ run_one () {
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO=16
     unset HISAF_PROBE_ROLLOUT HISAF_BEV_SUP 2>/dev/null || true
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py \
+    "${HISAF_PY}" scripts/skrl/eval_bevsup.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$seed" \
       --target_episodes "$TARGET_EP" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario=16 \
       env.dynamic_obstacle_min_speed="$SPEED_MIN" \
       env.dynamic_obstacle_max_speed="$SPEED_MAX" \
@@ -97,7 +97,7 @@ for seed in $SEEDS; do
   done
 done
 
-python3 - "$OUT" "$SEEDS" "$MODELS" << 'PY'
+"${HISAF_PY}" - "$OUT" "$SEEDS" "$MODELS" << 'PY'
 import json, os, sys, statistics
 out=sys.argv[1]; seeds=sys.argv[2].split(); models=sys.argv[3].split()
 label={"bevsup":"Full+BEV监督(goalfree)","noroll":"-future rollout","joint":"joint(-vel-roll)","oldfull":"旧Full(无监督)"}

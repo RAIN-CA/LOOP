@@ -45,7 +45,6 @@ for ((ROUND_IDX=1; ROUND_IDX<=ROUNDS; ROUND_IDX++)); do
       --num_steps "${EVAL_STEPS}" \
       --seed "${SEED}" \
       --output_json "${JSON_OUT}" \
-      --headless \
       2>&1 | tee "${LOG_OUT}"
   done
 done

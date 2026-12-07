@@ -4,7 +4,7 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/scripts/hisaf/_hisaf_bootstrap.sh
 
 if [ -n "${EXPERIMENT_CONFIG:-}" ]; then
-  eval "$(python scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" eval)"
+  eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" eval)"
   export HISAF_EXPERIMENT_CONFIG_LOADED_EVAL=1
 fi
 
@@ -124,7 +124,7 @@ for SCENARIO in "${SCENARIO_ARRAY[@]}"; do
   echo "============================================================"
 
   HISAF_EVAL_SCENARIO="${SCENARIO}" \
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+  "${HISAF_PY}" scripts/skrl/eval.py \
     --task "${TASK}" \
     --num_envs "${NUM_ENVS}" \
     --checkpoint "${CHECKPOINT}" \
@@ -132,7 +132,6 @@ for SCENARIO in "${SCENARIO_ARRAY[@]}"; do
     --action_hold "${ACTION_HOLD}" \
     --seed "${SEED}" \
     --output_json "${JSON_OUT}" \
-    --headless \
     env.force_scenario="${SCENARIO}" \
     env.success_road_tolerance_m="${SUCCESS_ROAD_TOLERANCE_M}" \
     env.success_multi_dynamic_road_tolerance_m="${SUCCESS_MULTI_DYNAMIC_ROAD_TOLERANCE_M}" \
@@ -144,7 +143,7 @@ for SCENARIO in "${SCENARIO_ARRAY[@]}"; do
     2>&1 | tee "${LOG_OUT}"
 done
 
-HISAF_EVAL_OUT_ROOT="${OUT_ROOT}" python - <<'PY'
+HISAF_EVAL_OUT_ROOT="${OUT_ROOT}" "${HISAF_PY}" - <<'PY'
 from __future__ import annotations
 
 import csv

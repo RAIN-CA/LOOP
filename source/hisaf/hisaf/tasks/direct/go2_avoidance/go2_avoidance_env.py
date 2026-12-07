@@ -6,6 +6,7 @@ from pathlib import Path
 import torch
 
 import isaaclab.sim as sim_utils
+from isaaclab import cloner
 from isaaclab.assets import Articulation, RigidObject, RigidObjectCfg
 from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
@@ -23,6 +24,7 @@ from hisaf.locomotion import (
     JointPDStandLocomotion,
     RslRlGo2FlatLocomotion,
 )
+from hisaf.compat import IDENTITY_QUAT_XYZW, env_ids_to_long, quat_xyzw_from_yaw, yaw_from_quat_xyzw
 from hisaf.paths import LOCOMOTION_POLICY_PATH
 from .go2_avoidance_basic_reward import (
     compute_basic_abs_reward,
@@ -104,7 +106,7 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
         debug_vis=False,
     )
 
-    robot = UNITREE_GO2_CFG.replace(prim_path="/World/envs/env_.*/Robot")
+    robot = UNITREE_GO2_CFG.replace(prim_path="/World/envs/env_[^/]+/Robot")
 
     # Multi-mesh ray caster used as radar-like BEV height scanner.
     #
@@ -117,7 +119,7 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
     # - Ground is shared across envs.
     # - debug_vis=False for headless / training stability.
     height_scanner = MultiMeshRayCasterCfg(
-        prim_path="/World/envs/env_.*/Robot/base",
+        prim_path="/World/envs/env_[^/]+/Robot/base",
         update_period=0.02,
         offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 1.0)),
         ray_alignment="yaw",
@@ -133,13 +135,13 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
         debug_vis=False,
         mesh_prim_paths=[
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Obstacle",
+                prim_expr="/World/envs/env_[^/]+/Obstacle",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
             ),
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Distractor.*",
+                prim_expr="/World/envs/env_[^/]+/Distractor[^/]*",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
@@ -159,7 +161,7 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
     # 挂载点/ray_alignment对齐REASAN go2_filter_env_cfg.py里
     # raycaster_measure的写法(yaw对齐,不跟随横滚俯仰)。
     reasan_lidar = MultiMeshRayCasterCfg(
-        prim_path="/World/envs/env_.*/Robot/base",
+        prim_path="/World/envs/env_[^/]+/Robot/base",
         update_period=0.02,
         offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 0.0)),
         ray_alignment="yaw",
@@ -168,7 +170,7 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
         debug_vis=False,
         mesh_prim_paths=[
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Obstacle",
+                prim_expr="/World/envs/env_[^/]+/Obstacle",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
@@ -183,7 +185,7 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
     )
 
     obstacle = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Obstacle",
+        prim_path="/World/envs/env_[^/]+/Obstacle",
         spawn=sim_utils.CylinderCfg(
             radius=0.35,
             height=0.7,
@@ -199,29 +201,29 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
         ),
         init_state=RigidObjectCfg.InitialStateCfg(
             pos=(100.0, 100.0, 0.35),
-            rot=(1.0, 0.0, 0.0, 0.0),
+            rot=IDENTITY_QUAT_XYZW,
         ),
     )
 
     obstacle_1 = obstacle.replace(
-        prim_path="/World/envs/env_.*/Obstacle1",
+        prim_path="/World/envs/env_[^/]+/Obstacle1",
         init_state=RigidObjectCfg.InitialStateCfg(
             pos=(102.0, 100.0, 0.35),
-            rot=(1.0, 0.0, 0.0, 0.0),
+            rot=IDENTITY_QUAT_XYZW,
         ),
     )
     obstacle_2 = obstacle.replace(
-        prim_path="/World/envs/env_.*/Obstacle2",
+        prim_path="/World/envs/env_[^/]+/Obstacle2",
         init_state=RigidObjectCfg.InitialStateCfg(
             pos=(104.0, 100.0, 0.35),
-            rot=(1.0, 0.0, 0.0, 0.0),
+            rot=IDENTITY_QUAT_XYZW,
         ),
     )
 
     # Grey static distractor cylinders on the road shoulders (kinematic; pass through
     # the kinematic mover; grey vs the red mover). |y| in [2.1,2.3], just outside road.
     distractor_0 = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Distractor0",
+        prim_path="/World/envs/env_[^/]+/Distractor0",
         spawn=sim_utils.CylinderCfg(
             radius=0.30,
             height=0.7,
@@ -229,13 +231,13 @@ class Go2AvoidanceEnvCfg(DirectRLEnvCfg):
             collision_props=sim_utils.CollisionPropertiesCfg(),
             visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.5, 0.5, 0.5), roughness=0.8),
         ),
-        init_state=RigidObjectCfg.InitialStateCfg(pos=(100.0, 100.0, 0.35), rot=(1.0, 0.0, 0.0, 0.0)),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=(100.0, 100.0, 0.35), rot=IDENTITY_QUAT_XYZW),
     )
-    distractor_1 = distractor_0.replace(prim_path="/World/envs/env_.*/Distractor1")
-    distractor_2 = distractor_0.replace(prim_path="/World/envs/env_.*/Distractor2")
-    distractor_3 = distractor_0.replace(prim_path="/World/envs/env_.*/Distractor3")
-    distractor_4 = distractor_0.replace(prim_path="/World/envs/env_.*/Distractor4")
-    distractor_5 = distractor_0.replace(prim_path="/World/envs/env_.*/Distractor5")
+    distractor_1 = distractor_0.replace(prim_path="/World/envs/env_[^/]+/Distractor1")
+    distractor_2 = distractor_0.replace(prim_path="/World/envs/env_[^/]+/Distractor2")
+    distractor_3 = distractor_0.replace(prim_path="/World/envs/env_[^/]+/Distractor3")
+    distractor_4 = distractor_0.replace(prim_path="/World/envs/env_[^/]+/Distractor4")
+    distractor_5 = distractor_0.replace(prim_path="/World/envs/env_[^/]+/Distractor5")
 
     # Route and scenario parameters
     road_length = 8.0
@@ -949,7 +951,9 @@ class Go2AvoidanceEnv(DirectRLEnv):
             float(self.cfg.obstacle_radius),
             device=self.device,
         )
-        self._set_multi_obstacles_far_away(self.robot._ALL_INDICES)
+        # Isaac Lab 3.0: Articulation._ALL_INDICES is a warp int32 array; keep a torch.long copy for indexing.
+        self._all_env_ids = torch.arange(self.num_envs, device=self.device, dtype=torch.long)
+        self._set_multi_obstacles_far_away(self._all_env_ids)
 
 
         self.command_dir_w = torch.zeros(self.num_envs, 2, device=self.device)
@@ -988,7 +992,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
             clip=None,
         )
         self.locomotion_last_action = self.locomotion_action_bridge.raw_actions
-        self.locomotion_joint_pos_target = self.robot.data.default_joint_pos.clone()
+        self.locomotion_joint_pos_target = self.robot.data.default_joint_pos.torch.clone()
 
         init_hisaf_metrics(self)
 
@@ -1100,9 +1104,22 @@ class Go2AvoidanceEnv(DirectRLEnv):
         self._load_locomotion_policy_if_needed()
 
     def _setup_scene(self):
+        import time as _time
+
         print(f"[HiSAF][DEBUG] _setup_scene: distractor_enabled={bool(getattr(self.cfg, 'distractor_enabled', False))} force_scenario={getattr(self.cfg, 'force_scenario', None)}")
+        _usd = str(getattr(self.cfg.robot.spawn, "usd_path", "?"))
+        print(f"[HiSAF][setup] robot usd: {_usd} (local file exists={os.path.isfile(_usd)})", flush=True)
+        _t_start = _time.perf_counter()
+        _t_last = [_t_start]
+
+        def _lap(label: str) -> None:
+            now = _time.perf_counter()
+            print(f"[HiSAF][setup] {label}: +{now - _t_last[0]:.1f}s (total {now - _t_start:.1f}s)", flush=True)
+            _t_last[0] = now
+
         self.robot = Articulation(self.cfg.robot)
         self.scene.articulations["robot"] = self.robot
+        _lap("robot")
 
         self.obstacle = RigidObject(self.cfg.obstacle)
         self.scene.rigid_objects["obstacle"] = self.obstacle
@@ -1117,6 +1134,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
             self.scene.rigid_objects["obstacle_2"] = self.obstacle_2
             self.extra_obstacles.append(self.obstacle_2)
 
+        _lap("obstacles")
+
         self.distractors = []
         _distractor_on = bool(getattr(self.cfg, "distractor_enabled", False))
         if _distractor_on:
@@ -1124,6 +1143,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
                 _dobj = RigidObject(getattr(self.cfg, f"distractor_{_di}"))
                 self.scene.rigid_objects[f"distractor_{_di}"] = _dobj
                 self.distractors.append(_dobj)
+        _lap("distractors")
 
         # Keep the height_scanner raycast targets consistent with the prims that
         # actually exist. The Distractor.* target is hard-coded in the cfg, but the
@@ -1146,13 +1166,29 @@ class Go2AvoidanceEnv(DirectRLEnv):
         self.scene.sensors["height_scanner"] = self.height_scanner
         self.reasan_lidar = MultiMeshRayCaster(self.cfg.reasan_lidar)
         self.scene.sensors["reasan_lidar"] = self.reasan_lidar
+        # Isaac Lab 3.0: a sensor only gets a row in the ClonePlan if it exists before the plan is
+        # built below, so subclasses add theirs here instead of after super()._setup_scene().
+        self._setup_extra_sensors()
+        _lap("sensors")
 
         self.cfg.terrain.num_envs = self.scene.cfg.num_envs
         self.cfg.terrain.env_spacing = self.scene.cfg.env_spacing
         self.terrain = self.cfg.terrain.class_type(self.cfg.terrain)
+        _lap("terrain")
 
-        self.scene.clone_environments(copy_from_source=False)
-        self.scene.filter_collisions(global_prim_paths=[self.cfg.terrain.prim_path])
+        # Isaac Lab 3.0: InteractiveScene.clone_environments() is gone; direct envs build a ClonePlan
+        # from the env_0 prototype and replicate it (docs/source/how-to/cloning.rst). Every asset
+        # constructed above registered itself in the replication queue, so the plan must be built here.
+        src, dest = "/World/envs/env_0", "/World/envs/env_{}"
+        pos = cloner.grid_transforms(self.scene.num_envs, self.scene.cfg.env_spacing, device=self.device)[0]
+        plan = cloner.clone_plan_from_env_0(
+            src, dest, self.scene.num_envs, self.device, pos, global_paths=(self.cfg.terrain.prim_path,)
+        )
+        cloner.replicate(plan, stage=self.scene.stage)
+        # PhysX replication requires explicit collision filtering between environments.
+        if "physx" in self.scene.physics_backend:
+            self.scene.filter_collisions(global_prim_paths=[self.cfg.terrain.prim_path])
+        _lap(f"clone x{self.scene.num_envs} + collision filter")
 
         light_cfg = sim_utils.DomeLightCfg(intensity=2000.0, color=(0.75, 0.75, 0.75))
         light_cfg.func("/World/Light", light_cfg)
@@ -1161,6 +1197,15 @@ class Go2AvoidanceEnv(DirectRLEnv):
             self.topdown_camera = Camera(self.cfg.topdown_camera)
             self.scene.sensors["topdown_camera"] = self.topdown_camera
             print("[HiSAF][Cam] top-down figure camera created (needs --enable_cameras)")
+
+    def _setup_extra_sensors(self) -> None:
+        """Hook for subclasses: create additional sensors BEFORE the environments are cloned.
+
+        Isaac Lab 3.0 resolves sensor prims through the published ClonePlan (one row per cfg that
+        was queued before ``clone_plan_from_env_0``); a sensor constructed after ``replicate()``
+        falls back to whole-stage prim matching, which works but is slower and bypasses the plan.
+        """
+        return None
 
     def _load_locomotion_policy_if_needed(self):
         mode = str(self.cfg.locomotion_mode)
@@ -1197,22 +1242,16 @@ class Go2AvoidanceEnv(DirectRLEnv):
             print(f"[HiSAF][WARN] failed to load locomotion policy {policy_path}: {exc}")
             self.locomotion_policy = JointPDStandLocomotion()
 
-    def _get_yaw_from_quat_wxyz(self, quat_wxyz: torch.Tensor) -> torch.Tensor:
-        w = quat_wxyz[:, 0]
-        x = quat_wxyz[:, 1]
-        y = quat_wxyz[:, 2]
-        z = quat_wxyz[:, 3]
-        return torch.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    def _get_yaw_from_quat_xyzw(self, quat_xyzw: torch.Tensor) -> torch.Tensor:
+        """Yaw from Isaac Lab 3.0 (x, y, z, w) quaternions (2.x was (w, x, y, z))."""
+        return yaw_from_quat_xyzw(quat_xyzw)
 
-    def _yaw_to_quat_wxyz(self, yaw: torch.Tensor) -> torch.Tensor:
-        quat = torch.zeros((yaw.shape[0], 4), device=self.device)
-        half = 0.5 * yaw
-        quat[:, 0] = torch.cos(half)
-        quat[:, 3] = torch.sin(half)
-        return quat
+    def _yaw_to_quat_xyzw(self, yaw: torch.Tensor) -> torch.Tensor:
+        """Pure-yaw (x, y, z, w) quaternion."""
+        return quat_xyzw_from_yaw(yaw).to(self.device)
 
     def _world_xy_to_base_xy(self, vec_w_xy: torch.Tensor) -> torch.Tensor:
-        yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+        yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
         c = torch.cos(yaw)
         s = torch.sin(yaw)
         x_w = vec_w_xy[:, 0]
@@ -1222,7 +1261,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         return torch.stack([x_b, y_b], dim=-1)
 
     def _compute_goal_command(self):
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
         to_goal = self.goal_pos_w[:, :2] - root_pos[:, :2]
         dist = torch.norm(to_goal, dim=-1, keepdim=True).clamp_min(1.0e-6)
         self.command_dir_w[:] = to_goal / dist
@@ -1368,7 +1407,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         atan2(y, x) directly gives the heading error. It is intentionally clipped
         to cfg.goal_heading_wz_max to keep the low-level Go2 prior from spinning.
         """
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
         to_goal_w = self.goal_pos_w[:, :2] - root_pos[:, :2]
         goal_dist = torch.norm(to_goal_w, dim=-1).clamp_min(1.0e-6)
         to_goal_b = self._world_xy_to_base_xy(to_goal_w)
@@ -1544,7 +1583,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         """
 
         if self.locomotion_policy is None:
-            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos
+            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos.torch
             self.locomotion_action_bridge.reset()
             return
 
@@ -1559,7 +1598,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
                 import traceback
                 print(f"[HiSAF][WARN] locomotion adapter failed: {type(exc).__name__}: {exc}")
                 traceback.print_exc()
-            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos
+            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos.torch
             self.locomotion_action_bridge.reset()
             return
 
@@ -1572,7 +1611,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
                     "expected:",
                     tuple(expected_shape),
                 )
-            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos
+            self.locomotion_joint_pos_target[:] = self.robot.data.default_joint_pos.torch
             self.locomotion_action_bridge.reset()
             return
 
@@ -1583,7 +1622,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         if self._debug_loco_enabled and self._loco_debug_counter < self._debug_loco_max:
             if self._loco_debug_counter % self._debug_loco_every == 0:
                 with torch.no_grad():
-                    joint_delta = self.locomotion_joint_pos_target - self.robot.data.default_joint_pos
+                    joint_delta = self.locomotion_joint_pos_target - self.robot.data.default_joint_pos.torch
                     raw_absmax = float(raw_action.abs().max().detach().cpu())
                     proc_delta_absmax = float(joint_delta.abs().max().detach().cpu())
 
@@ -1605,11 +1644,11 @@ class Go2AvoidanceEnv(DirectRLEnv):
                     print("  locomotion_action_0:", raw_action[0].detach().cpu().tolist())
                     print("  joint_delta_absmax:", proc_delta_absmax)
                     print("  joint_target_0:", self.locomotion_joint_pos_target[0].detach().cpu().tolist())
-                    print("  root_lin_vel_b_mean:", self.robot.data.root_lin_vel_b.mean(dim=0).detach().cpu().tolist())
-                    print("  root_ang_vel_b_mean:", self.robot.data.root_ang_vel_b.mean(dim=0).detach().cpu().tolist())
-                    print("  root_lin_vel_b_0:", self.robot.data.root_lin_vel_b[0].detach().cpu().tolist())
-                    print("  root_ang_vel_b_0:", self.robot.data.root_ang_vel_b[0].detach().cpu().tolist())
-                    print("  root_pos_w_0:", self.robot.data.root_pos_w[0].detach().cpu().tolist())
+                    print("  root_lin_vel_b_mean:", self.robot.data.root_lin_vel_b.torch.mean(dim=0).detach().cpu().tolist())
+                    print("  root_ang_vel_b_mean:", self.robot.data.root_ang_vel_b.torch.mean(dim=0).detach().cpu().tolist())
+                    print("  root_lin_vel_b_0:", self.robot.data.root_lin_vel_b.torch[0].detach().cpu().tolist())
+                    print("  root_ang_vel_b_0:", self.robot.data.root_ang_vel_b.torch[0].detach().cpu().tolist())
+                    print("  root_pos_w_0:", self.robot.data.root_pos_w.torch[0].detach().cpu().tolist())
 
         self._loco_debug_counter += 1
 
@@ -1673,7 +1712,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         # only written once at reset -> a single write on a kinematic body does not update
         # the viewport, so they stayed invisible. Re-sync them each step here.
         if bool(getattr(self.cfg, "distractor_enabled", False)) and hasattr(self, "distractors") and len(self.distractors) > 0:
-            self._sync_distractors_to_sim(self.robot._ALL_INDICES)
+            self._sync_distractors_to_sim(self._all_env_ids)
 
         self._compute_locomotion_command()
         self._compute_locomotion_policy_target()
@@ -1683,7 +1722,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
         # Apply joint targets through the bridge so joint_ids/order stays tied to
         # the official JointPositionAction reproduction.
         self.locomotion_action_bridge.apply_full_target(self.locomotion_joint_pos_target)
-        self.robot.write_data_to_sim()
+        # DirectRLEnv.step() calls scene.write_data_to_sim() right after _apply_action() (3.0 and 2.x),
+        # so the explicit per-asset write the 2.x code did here is redundant and was removed.
         self._debug_print_step()
 
     def _build_waypoint_observation(self) -> torch.Tensor:
@@ -1698,7 +1738,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         heading_error_norm:
             atan2(goal_y_b, goal_x_b) / pi, in [-1, 1]
         """
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
         to_goal_w = self.goal_pos_w[:, :2] - root_pos[:, :2]
         waypoint_b = self._world_xy_to_base_xy(to_goal_w)
         self.waypoint_pos_b[:] = waypoint_b
@@ -1722,14 +1762,14 @@ class Go2AvoidanceEnv(DirectRLEnv):
         if bool(getattr(self, "multi_dynamic_enabled", False)) and hasattr(self, "multi_obstacle_pos_w"):
             mm = self._multi_dynamic_scenario_mask()
             rel_mw = self.multi_obstacle_pos_w[:, :, :2] - root_pos[:, None, :2]
-            yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+            yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
             c = torch.cos(yaw).unsqueeze(-1); sn = torch.sin(yaw).unsqueeze(-1)
             xw = rel_mw[..., 0]; yw = rel_mw[..., 1]
             cols.append(torch.stack([c*xw+sn*yw, -sn*xw+c*yw], dim=-1))
             valids.append(self.multi_obstacle_active & mm[:, None])
         if bool(getattr(self.cfg, "distractor_enabled", False)) and hasattr(self, "distractor_pos_w"):
             rel_dw = self.distractor_pos_w[:, :, :2] - root_pos[:, None, :2]
-            yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+            yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
             c = torch.cos(yaw).unsqueeze(-1); sn = torch.sin(yaw).unsqueeze(-1)
             xw = rel_dw[..., 0]; yw = rel_dw[..., 1]
             cols.append(torch.stack([c*xw+sn*yw, -sn*xw+c*yw], dim=-1))
@@ -1745,7 +1785,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         ys = torch.linspace(y_min, y_max, grid_size, device=self.device)
         yy, xx = torch.meshgrid(ys, xs, indexing="ij")
         cell_centers = torch.stack([xx.reshape(-1), yy.reshape(-1)], dim=-1)
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
         centers_b, valid = self._gather_obstacle_centers_b(root_pos)
         sigma = float(self.cfg.radar_bev_gaussian_sigma)
         cutoff = float(self.cfg.radar_bev_gaussian_cutoff_sigmas) * sigma
@@ -1771,7 +1811,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         yy, xx = torch.meshgrid(ys, xs, indexing="ij")
         cell_centers = torch.stack([xx.reshape(-1), yy.reshape(-1)], dim=-1)
 
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
 
         # multi_dynamic_scaffold: rasterize all active moving obstacles into
         # the same 16x16 BEV used by the final velocity-token model.
@@ -1783,7 +1823,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
                 # _world_xy_to_base_xy expects [num_envs, 2]. MultiDynamic has
                 # [num_envs, num_obstacles, 2], so rotate with an explicit
                 # per-env broadcast instead of flattening env and obstacle dims.
-                yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+                yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
                 c = torch.cos(yaw).unsqueeze(-1)
                 s = torch.sin(yaw).unsqueeze(-1)
                 x_w = rel_w[..., 0]
@@ -1841,6 +1881,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
             raise RuntimeError("height_scanner was not created")
 
         ray_hits_w = self.height_scanner.data.ray_hits_w
+        if ray_hits_w is not None:
+            ray_hits_w = ray_hits_w.torch  # Isaac Lab 3.0: ProxyArray -> [num_envs, num_rays, 3] tensor
 
         if ray_hits_w is None:
             raise RuntimeError("height_scanner.data.ray_hits_w is None")
@@ -1902,13 +1944,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
         the robot-centric BEV frame. Older local IsaacLab builds may expose
         root_lin_vel_b/root_ang_vel_b aliases, so we fall back to those.
         """
-        lin_b = getattr(self.robot.data, "root_link_lin_vel_b", None)
-        if lin_b is None:
-            lin_b = getattr(self.robot.data, "root_lin_vel_b")
-
-        ang_b = getattr(self.robot.data, "root_link_ang_vel_b", None)
-        if ang_b is None:
-            ang_b = getattr(self.robot.data, "root_ang_vel_b")
+        lin_b = self.robot.data.root_link_lin_vel_b.torch
+        ang_b = self.robot.data.root_link_ang_vel_b.torch
 
         vx_vy = lin_b[:, :2]
         wz = ang_b[:, 2:3]
@@ -2008,8 +2045,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
         waypoint so policies (which slice the first obs_dim_expected dims)
         never see it; consumed only by ego-decoupled BEV supervision.
         """
-        root_xy = self.robot.data.root_pos_w[:, :2] - self.scene.env_origins[:, :2]
-        yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+        root_xy = self.robot.data.root_pos_w.torch[:, :2] - self.scene.env_origins[:, :2]
+        yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
         return torch.cat([root_xy, yaw.unsqueeze(-1)], dim=-1)
 
     def _hisaf_oracle_future_centers(self, k_steps: int, interval_steps: int):
@@ -2186,8 +2223,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
             cells = torch.stack([xx.reshape(-1), yy.reshape(-1)], dim=-1)
             self._hisaf_oracle_cells = cells
         snaps = self._hisaf_oracle_future_centers(k_steps, itv)
-        root_pos = self.robot.data.root_pos_w
-        yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+        root_pos = self.robot.data.root_pos_w.torch
+        yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
         c = torch.cos(yaw); sn = torch.sin(yaw)
         sigma = float(self.cfg.radar_bev_gaussian_sigma)
         cutoff = float(self.cfg.radar_bev_gaussian_cutoff_sigmas) * sigma
@@ -2253,7 +2290,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
             update_hisaf_metrics(self, reward)
             return reward
 
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
 
         self._compute_goal_command()
 
@@ -2295,7 +2332,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         strict_out_of_road = torch.abs(local_y) > float(self.cfg.strict_clear_road_half_width)
         out_of_road = torch.where(strict_clear, strict_out_of_road, out_of_road)
 
-        speed_xy = torch.norm(self.robot.data.root_lin_vel_w[:, :2], dim=-1)
+        speed_xy = torch.norm(self.robot.data.root_lin_vel_w.torch[:, :2], dim=-1)
         current_cmd = self.locomotion_command_w
         yaw_magnitude_penalty = torch.abs(current_cmd[:, 2]) / max(float(self.cfg.max_command_wz), 1.0e-6)
         cmd_speed_xy = torch.norm(current_cmd[:, :2], dim=-1)
@@ -2379,7 +2416,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         #   no active dynamic blocking risk, or obstacle has left road
         #   -> stop/backward are penalized away from goal.
         rel_pos_xy = (self.obstacle_pos_w - root_pos)[:, :2]
-        rel_vel_xy = self.obstacle_vel_w[:, :2] - self.robot.data.root_lin_vel_w[:, :2]
+        rel_vel_xy = self.obstacle_vel_w[:, :2] - self.robot.data.root_lin_vel_w.torch[:, :2]
         rel_dist = torch.norm(rel_pos_xy, dim=-1).clamp_min(1.0e-6)
         closing_speed = -torch.sum(rel_pos_xy * rel_vel_xy, dim=-1) / rel_dist
         ttc = rel_dist / closing_speed.clamp_min(1.0e-6)
@@ -2873,7 +2910,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
 
         goal_vec_xy = self.goal_pos_w[:, :2] - root_pos[:, :2]
         goal_dir_xy = goal_vec_xy / torch.norm(goal_vec_xy, dim=-1, keepdim=True).clamp_min(1.0e-6)
-        base_vel_xy = self.robot.data.root_lin_vel_w[:, :2]
+        base_vel_xy = self.robot.data.root_lin_vel_w.torch[:, :2]
         goal_velocity = torch.sum(base_vel_xy * goal_dir_xy, dim=-1)
         goal_velocity_reward = torch.clamp(
             goal_velocity / max(float(self.cfg.reward_goal_velocity_max), 1.0e-6),
@@ -2890,7 +2927,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
             )
         )
 
-        abs_wz = torch.abs(self.robot.data.root_ang_vel_w[:, 2])
+        abs_wz = torch.abs(self.robot.data.root_ang_vel_w.torch[:, 2])
         low_goal_progress = goal_dist_delta < float(self.cfg.reward_turn_without_progress_delta_threshold)
 
         turn_without_progress_penalty = (
@@ -2971,7 +3008,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
 
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
-        root_pos = self.robot.data.root_pos_w
+        root_pos = self.robot.data.root_pos_w.torch
 
         dist_to_obstacle = torch.norm((self.obstacle_pos_w - root_pos)[:, :2], dim=-1)
         is_baseline = self.scenario_ids == SCENARIO_BASELINE
@@ -3165,16 +3202,27 @@ class Go2AvoidanceEnv(DirectRLEnv):
         return scenario_ids[perm]
 
     def _reset_idx(self, env_ids: torch.Tensor | None):
-        if env_ids is None:
-            env_ids = self.robot._ALL_INDICES
+        # Isaac Lab 3.0 hands over int32 index tensors (or None). The framework reset gets exactly what
+        # it passed in (int32 is what DirectRLEnv itself uses); HiSAF's own indexing below uses torch.long.
+        framework_env_ids = (
+            env_ids if env_ids is not None else torch.arange(self.num_envs, dtype=torch.int32, device=self.device)
+        )
+        env_ids = env_ids_to_long(env_ids, self.num_envs, self.device)
 
-        super()._reset_idx(env_ids)
+        super()._reset_idx(framework_env_ids)
 
         num_reset = len(env_ids)
 
-        root_state = self.robot.data.default_root_state[env_ids].clone()
-        joint_pos = self.robot.data.default_joint_pos[env_ids].clone()
-        joint_vel = self.robot.data.default_joint_vel[env_ids].clone()
+        # Root state as the 2.x 13-vector [pos(3), quat_xyzw(4), lin_vel(3), ang_vel(3)].
+        root_state = torch.cat(
+            [
+                self.robot.data.default_root_pose.torch[env_ids].clone(),
+                self.robot.data.default_root_vel.torch[env_ids].clone(),
+            ],
+            dim=-1,
+        )
+        joint_pos = self.robot.data.default_joint_pos.torch[env_ids].clone()
+        joint_vel = self.robot.data.default_joint_vel.torch[env_ids].clone()
 
         root_state[:, 0] = 0.0
         root_state[:, 1] = 0.0
@@ -3190,7 +3238,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
             yaw = torch.empty(num_reset, device=self.device).uniform_(
                 -float(self.cfg.reset_base_yaw_range), float(self.cfg.reset_base_yaw_range)
             )
-            root_state[:, 3:7] = self._yaw_to_quat_wxyz(yaw)
+            root_state[:, 3:7] = self._yaw_to_quat_xyzw(yaw)
 
             root_state[:, 7:10] = torch.empty((num_reset, 3), device=self.device).uniform_(
                 -float(self.cfg.reset_base_lin_vel_range), float(self.cfg.reset_base_lin_vel_range)
@@ -3209,13 +3257,14 @@ class Go2AvoidanceEnv(DirectRLEnv):
             yaw = torch.empty(num_reset, device=self.device).uniform_(
                 -float(self.cfg.reset_base_yaw_range), float(self.cfg.reset_base_yaw_range)
             )
-            root_state[:, 3:7] = self._yaw_to_quat_wxyz(yaw)
+            root_state[:, 3:7] = self._yaw_to_quat_xyzw(yaw)
 
         root_state[:, :3] += self.scene.env_origins[env_ids]
 
-        self.robot.write_root_pose_to_sim(root_state[:, :7], env_ids)
-        self.robot.write_root_velocity_to_sim(root_state[:, 7:], env_ids)
-        self.robot.write_joint_state_to_sim(joint_pos, joint_vel, None, env_ids)
+        self.robot.write_root_pose_to_sim_index(root_pose=root_state[:, :7], env_ids=env_ids)
+        self.robot.write_root_velocity_to_sim_index(root_velocity=root_state[:, 7:], env_ids=env_ids)
+        self.robot.write_joint_position_to_sim_index(position=joint_pos, env_ids=env_ids)
+        self.robot.write_joint_velocity_to_sim_index(velocity=joint_vel, env_ids=env_ids)
 
         scenario_ids = self._sample_balanced_scenario_ids(num_reset)
 
@@ -3273,7 +3322,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         self.locomotion_command_update_mask[env_ids] = False
         self.locomotion_action_bridge.reset(env_ids)
         self.locomotion_last_action[env_ids] = 0.0
-        self.locomotion_joint_pos_target[env_ids] = self.robot.data.default_joint_pos[env_ids]
+        self.locomotion_joint_pos_target[env_ids] = self.robot.data.default_joint_pos.torch[env_ids]
 
         self.selected_vx_ids[env_ids] = 2
         self.selected_vy_ids[env_ids] = 1
@@ -3481,7 +3530,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         if not hasattr(self, "distractors") or len(self.distractors) == 0:
             return
         for slot, dobj in enumerate(self.distractors):
-            root_state = dobj.data.default_root_state[env_ids].clone()
+            root_state = torch.zeros((len(env_ids), 13), device=self.device)
             root_state[:, 0:3] = self.distractor_pos_w[env_ids, slot]
             if os.environ.get("HISAF_DISTRACTOR_CENTER_TEST", "0") == "1":
                 # TEST: force distractor to road centre (relative y=0) to check if it is
@@ -3489,13 +3538,13 @@ class Go2AvoidanceEnv(DirectRLEnv):
                 root_state[:, 0] = self.scene.env_origins[env_ids, 0] + 3.0 + slot * 0.4
                 root_state[:, 1] = self.scene.env_origins[env_ids, 1] + 0.0
                 root_state[:, 2] = 0.35
-            root_state[:, 3:7] = torch.tensor((1.0, 0.0, 0.0, 0.0), device=self.device)
+            root_state[:, 3:7] = torch.tensor(IDENTITY_QUAT_XYZW, device=self.device)
             root_state[:, 7:13] = 0.0
-            dobj.write_root_pose_to_sim(root_state[:, 0:7], env_ids)
-            dobj.write_root_velocity_to_sim(root_state[:, 7:13], env_ids)
+            dobj.write_root_pose_to_sim_index(root_pose=root_state[:, 0:7], env_ids=env_ids)
+            dobj.write_root_velocity_to_sim_index(root_velocity=root_state[:, 7:13], env_ids=env_ids)
             if os.environ.get("HISAF_DISTRACTOR_DEEP_DEBUG", "0") == "1" and slot == 3:
                 _want = root_state[0, 0:3]
-                _got = dobj.data.root_pos_w[env_ids[0]]
+                _got = dobj.data.root_pos_w.torch[env_ids[0]]
                 _origin = self.scene.env_origins[env_ids[0]]
                 print(f"[DEEP] slot3 env0: WANT_world=({_want[0]:.2f},{_want[1]:.2f},{_want[2]:.2f}) "
                       f"GOT_sim_root_pos=({_got[0]:.2f},{_got[1]:.2f},{_got[2]:.2f}) origin=({_origin[0]:.2f},{_origin[1]:.2f})")
@@ -3540,7 +3589,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         """Sample local obstacle xy while avoiding immediate robot overlap.
 
         This reads GO2's current root position:
-            self.robot.data.root_pos_w[env_ids, :2]
+            self.robot.data.root_pos_w.torch[env_ids, :2]
 
         It avoids spawning the obstacle center closer than:
             robot_safe_radius + obstacle_radius + 0.2m + random margin
@@ -3558,7 +3607,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
         else:
             y_max_t = y_max.to(device=self.device).float()
 
-        robot_local_xy = self.robot.data.root_pos_w[env_ids, :2] - self.scene.env_origins[env_ids, :2]
+        robot_local_xy = self.robot.data.root_pos_w.torch[env_ids, :2] - self.scene.env_origins[env_ids, :2]
         radius = self.obstacle_radius_buf[env_ids]
         safe_dist = float(self.cfg.robot_safe_radius) + radius + self._sample_spawn_clearance(n)
 
@@ -3773,7 +3822,7 @@ class Go2AvoidanceEnv(DirectRLEnv):
 
         # Avoid spawning a crossing obstacle directly on GO2's current x line.
         # This prevents immediate unavoidable hits while still allowing future path interaction.
-        robot_local_xy = self.robot.data.root_pos_w[env_ids, :2] - self.scene.env_origins[env_ids, :2]
+        robot_local_xy = self.robot.data.root_pos_w.torch[env_ids, :2] - self.scene.env_origins[env_ids, :2]
         radius = self.obstacle_radius_buf[env_ids]
         safe_dist = float(self.cfg.robot_safe_radius) + radius + self._sample_spawn_clearance(n)
 
@@ -4394,28 +4443,30 @@ class Go2AvoidanceEnv(DirectRLEnv):
 
     def _sync_obstacle_to_sim(self, env_ids: torch.Tensor | None = None):
         if env_ids is None:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = self._all_env_ids
 
-        root_state = self.obstacle.data.default_root_state[env_ids].clone()
+        root_state = torch.zeros((len(env_ids), 13), device=self.device)
         root_state[:, 0:3] = self.obstacle_pos_w[env_ids]
-        root_state[:, 3:7] = torch.tensor((1.0, 0.0, 0.0, 0.0), device=self.device)
+        root_state[:, 3:7] = torch.tensor(IDENTITY_QUAT_XYZW, device=self.device)
         root_state[:, 7:10] = self.obstacle_vel_w[env_ids]
         root_state[:, 10:13] = 0.0
 
-        self.obstacle.write_root_pose_to_sim(root_state[:, 0:7], env_ids)
-        self.obstacle.write_root_velocity_to_sim(root_state[:, 7:13], env_ids)
+        self.obstacle.write_root_pose_to_sim_index(root_pose=root_state[:, 0:7], env_ids=env_ids)
+        self.obstacle.write_root_velocity_to_sim_index(root_velocity=root_state[:, 7:13], env_ids=env_ids)
 
         if bool(getattr(self, "multi_dynamic_enabled", False)) and hasattr(self, "extra_obstacles"):
             for extra_idx, extra_obstacle in enumerate(self.extra_obstacles, start=1):
                 if extra_idx >= int(self.multi_dynamic_obstacle_count):
                     continue
-                extra_root_state = extra_obstacle.data.default_root_state[env_ids].clone()
+                extra_root_state = torch.zeros((len(env_ids), 13), device=self.device)
                 extra_root_state[:, 0:3] = self.multi_obstacle_pos_w[env_ids, extra_idx]
-                extra_root_state[:, 3:7] = torch.tensor((1.0, 0.0, 0.0, 0.0), device=self.device)
+                extra_root_state[:, 3:7] = torch.tensor(IDENTITY_QUAT_XYZW, device=self.device)
                 extra_root_state[:, 7:10] = self.multi_obstacle_vel_w[env_ids, extra_idx]
                 extra_root_state[:, 10:13] = 0.0
-                extra_obstacle.write_root_pose_to_sim(extra_root_state[:, 0:7], env_ids)
-                extra_obstacle.write_root_velocity_to_sim(extra_root_state[:, 7:13], env_ids)
+                extra_obstacle.write_root_pose_to_sim_index(root_pose=extra_root_state[:, 0:7], env_ids=env_ids)
+                extra_obstacle.write_root_velocity_to_sim_index(
+                    root_velocity=extra_root_state[:, 7:13], env_ids=env_ids
+                )
 
     def _debug_print_step(self):
         debug_enabled = self.cfg.debug_print and os.environ.get("HISAF_DEBUG", "0") == "1"
@@ -4429,10 +4480,10 @@ class Go2AvoidanceEnv(DirectRLEnv):
 
         env_id = 0
         rel_obstacle_b_dbg = self._world_xy_to_base_xy(
-            (self.obstacle_pos_w - self.robot.data.root_pos_w)[:, :2]
+            (self.obstacle_pos_w - self.robot.data.root_pos_w.torch)[:, :2]
         )
         dist_to_obstacle_dbg = torch.norm(
-            (self.obstacle_pos_w - self.robot.data.root_pos_w)[:, :2], dim=-1
+            (self.obstacle_pos_w - self.robot.data.root_pos_w.torch)[:, :2], dim=-1
         )
         obstacle_clearance_dbg = (
             dist_to_obstacle_dbg
@@ -4443,8 +4494,8 @@ class Go2AvoidanceEnv(DirectRLEnv):
             "[HiSAF DEBUG]",
             f"step={self.debug_step_counter}",
             f"scenario={int(self.scenario_ids[env_id].detach().cpu().item())}",
-            f"root_pos={self.robot.data.root_pos_w[env_id].detach().cpu().tolist()}",
-            f"root_vel={self.robot.data.root_lin_vel_w[env_id].detach().cpu().tolist()}",
+            f"root_pos={self.robot.data.root_pos_w.torch[env_id].detach().cpu().tolist()}",
+            f"root_vel={self.robot.data.root_lin_vel_w.torch[env_id].detach().cpu().tolist()}",
             f"action={self.actions[env_id].detach().cpu().tolist()}",
             f"locomotion_cmd={self.locomotion_command_w[env_id].detach().cpu().tolist()}",
             f"bev_sum={float(self.radar_bev_obs[env_id].sum().detach().cpu())}",
@@ -4693,7 +4744,7 @@ class Go2AvoidanceVelHistoryScn16DiagonalRandomOracleCamEnvCfg(Go2AvoidanceVelHi
         width=480,
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, clipping_range=(0.1, 40.0)),
-        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 6.0), rot=(0.70710678, 0.0, 0.70710678, 0.0), convention="world"),
+        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 6.0), rot=(0.0, 0.70710678, 0.0, 0.70710678), convention="world"),
     )
 
 
@@ -4708,7 +4759,7 @@ class Go2AvoidanceVelHistoryScn17HeadonRandomOracleCamEnvCfg(Go2AvoidanceVelHist
         width=480,
         data_types=["rgb"],
         spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, clipping_range=(0.1, 40.0)),
-        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 6.0), rot=(0.70710678, 0.0, 0.70710678, 0.0), convention="world"),
+        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 6.0), rot=(0.0, 0.70710678, 0.0, 0.70710678), convention="world"),
     )
 
 
@@ -4749,7 +4800,7 @@ def _hisaf_v7_height_scanner(span: float, grid: int) -> MultiMeshRayCasterCfg:
     loudly at the first observation instead of silently degrading.
     """
     return MultiMeshRayCasterCfg(
-        prim_path="/World/envs/env_.*/Robot/base",
+        prim_path="/World/envs/env_[^/]+/Robot/base",
         update_period=0.02,
         offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 1.0)),
         ray_alignment="yaw",
@@ -4763,13 +4814,13 @@ def _hisaf_v7_height_scanner(span: float, grid: int) -> MultiMeshRayCasterCfg:
         debug_vis=False,
         mesh_prim_paths=[
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Obstacle",
+                prim_expr="/World/envs/env_[^/]+/Obstacle",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,
             ),
             MultiMeshRayCasterCfg.RaycastTargetCfg(
-                prim_expr="/World/envs/env_.*/Distractor.*",
+                prim_expr="/World/envs/env_[^/]+/Distractor[^/]*",
                 is_shared=False,
                 merge_prim_meshes=True,
                 track_mesh_transforms=True,

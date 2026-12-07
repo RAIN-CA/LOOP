@@ -18,7 +18,7 @@ mkdir -p "$OUT"
   export HISAF_EVAL_SCENARIO=16
   export HISAF_VELPROBE=1 HISAF_VELPROBE_OUT="$OUT/velprobe_scn16.npz"
   export MODEL_TYPE="$HISAF_MODEL_TYPE"
-  "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracle-Direct-v0" --num_envs 256 --checkpoint "$CKPT" --steps 800 --action_hold 1 --seed 42 --target_episodes 600 --output_json "$OUT/velprobe_scn16.json" --headless env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
+  "${HISAF_PY}" scripts/skrl/eval_bevsup.py --task "Isaac-HiSAF-Go2-Avoidance-VelHist-Scn16DiagonalRandomOracle-Direct-v0" --num_envs 256 --checkpoint "$CKPT" --steps 800 --action_hold 1 --seed 42 --target_episodes 600 --output_json "$OUT/velprobe_scn16.json" env.force_scenario=16 env.dynamic_obstacle_min_speed=0.90 env.dynamic_obstacle_max_speed=1.90 env.distractor_enabled=true
 ) > "$OUT/scn16.log" 2>&1 || echo "[WARN] eval failed (see $OUT/scn16.log)"
 grep -E "VelProbe" "$OUT/scn16.log" | head -3
-python3 scripts/hisaf/velprobe_regress.py "$OUT/velprobe_scn16.npz"
+"${HISAF_PY}" scripts/hisaf/velprobe_regress.py "$OUT/velprobe_scn16.npz"

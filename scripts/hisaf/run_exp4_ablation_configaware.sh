@@ -25,7 +25,7 @@ echo "FORCE_EVAL=${FORCE_EVAL}"
 echo "STAMP=${STAMP}"
 echo "============================================================"
 
-python scripts/hisaf/prepare_exp4_ablation_registry.py
+"${HISAF_PY}" scripts/hisaf/prepare_exp4_ablation_registry.py
 
 if [ -s configs/eval/exp4_missing_models.txt ]; then
   echo "[ERROR] Missing Exp4 models:"
@@ -35,7 +35,7 @@ fi
 
 get_registry_row() {
   local label="$1"
-  python - "$REGISTRY" "$label" <<'PY'
+  "${HISAF_PY}" - "$REGISTRY" "$label" <<'PY'
 import csv
 import sys
 
@@ -171,7 +171,7 @@ echo "============================================================"
 echo "[HiSAF] Summarize Exp4"
 echo "============================================================"
 
-python scripts/hisaf/summarize_exp4_ablation.py \
+"${HISAF_PY}" scripts/hisaf/summarize_exp4_ablation.py \
   --pattern "suite_${STAMP}_exp4_ablation_*" \
   --baseline-label final8000 || true
 

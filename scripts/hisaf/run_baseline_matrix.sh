@@ -5,7 +5,7 @@
 # 覆盖: MODEL=reasan HISAF_REASAN_CMD_SPEED=1.6 SCENARIOS="17" SEEDS="42" OUT=outputs/v8_eval/reasan_v16_... bash ...
 # 透传: HISAF_APF_* HISAF_VO_* HISAF_REASAN_CMD_SPEED HISAF_REASAN_KP HISAF_EVAL_ACTION_DELAY (子进程自动继承)
 set -uo pipefail
-python -c "import sys; assert 'env_isaaclab' in sys.executable, '[ABORT] run inside conda env_isaaclab'" || exit 1
+# (Isaac Lab 3.0: the interpreter is ${HISAF_PY} from _hisaf_bootstrap.sh; no conda env check needed)
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/_hisaf_bootstrap.sh
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 
@@ -74,12 +74,12 @@ for seed in $SEEDS; do
     (
       set_eval_env
       export HISAF_EVAL_SCENARIO=$scn
-      "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval_baseline.py --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" --headless env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true $EXTRA_HYDRA
+      "${HISAF_PY}" scripts/skrl/eval_baseline.py --task "$(task_of "$scn")" --num_envs "$NUM_ENVS" --checkpoint "$CKPT" --steps "$STEPS" --action_hold "$ACTION_HOLD" --seed "$seed" --target_episodes "$TARGET_EP" --output_json "$json" env.force_scenario=$scn env.dynamic_obstacle_min_speed="$SPEED_MIN" env.dynamic_obstacle_max_speed="$SPEED_MAX" env.distractor_enabled=true $EXTRA_HYDRA
     ) > "$log" 2>&1 || echo "  [WARN] failed scn$scn seed$seed (see $log)"
   done
 done
 
-python3 - "$OUT" "$MODEL" "$V8DIR" "$SEEDS" "$SCENARIOS" << 'PY'
+"${HISAF_PY}" - "$OUT" "$MODEL" "$V8DIR" "$SEEDS" "$SCENARIOS" << 'PY'
 import json, os, sys, statistics
 out, model, v8dir = sys.argv[1], sys.argv[2], sys.argv[3]
 seeds = sys.argv[4].split(); scns = sys.argv[5].split()

@@ -25,6 +25,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from hisaf.compat import strip_legacy_launcher_flags  # Isaac Lab 3.0: drop 2.x --headless/--enable_cameras flags
+
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
+
 from isaaclab.app import AppLauncher
 
 

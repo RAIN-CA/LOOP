@@ -9,9 +9,9 @@ methods of Go2AvoidanceEnv:
                                            centres, from the CURRENT robot pose
 
 and relies on these base attributes/methods (all present in go2_avoidance_env.py):
-    self.cfg, self.num_envs, self.device, self.robot.data.root_pos_w/root_quat_w,
+    self.cfg, self.num_envs, self.device, self.robot.data.root_pos_w/root_quat_w (.torch),
     self.scene.env_origins, self.radar_bev_obs, self.episode_length_buf,
-    self._get_yaw_from_quat_wxyz, self._gather_obstacle_centers_b,
+    self._get_yaw_from_quat_xyzw, self._gather_obstacle_centers_b,
     self._hisaf_oracle_future_centers, self._build_radar_bev_gaussian_observation,
     self.hisaf_lidar (MultiMeshRayCaster created in _setup_scene).
 
@@ -113,8 +113,8 @@ class HisafV8PerceptionMixin:
 
     # ------------------------------------------------------------ geometry
     def _v8_root_xy_yaw(self):
-        root_pos = self.robot.data.root_pos_w
-        yaw = self._get_yaw_from_quat_wxyz(self.robot.data.root_quat_w)
+        root_pos = self.robot.data.root_pos_w.torch
+        yaw = self._get_yaw_from_quat_xyzw(self.robot.data.root_quat_w.torch)
         return root_pos, yaw
 
     def _v8_world_to_body(self, rel_w: torch.Tensor, yaw: torch.Tensor) -> torch.Tensor:
@@ -154,6 +154,8 @@ class HisafV8PerceptionMixin:
         if sensor is None:
             raise RuntimeError("[HiSAF][V8] hisaf_lidar sensor was not created in _setup_scene")
         hits_w = sensor.data.ray_hits_w
+        if hits_w is not None:
+            hits_w = hits_w.torch  # Isaac Lab 3.0: ProxyArray -> [N, R, 3]
         if hits_w is None or hits_w.ndim != 3 or int(hits_w.shape[0]) != self.num_envs:
             raise RuntimeError(f"[HiSAF][V8] unexpected ray_hits_w: {None if hits_w is None else tuple(hits_w.shape)}")
         root_pos, yaw = self._v8_root_xy_yaw()
@@ -267,7 +269,7 @@ class HisafV8PerceptionMixin:
             occ_a = (ana > 0.999).float().sum(1).mean().item()
             npts = valid.float().sum(1).mean().item()
             bad = int((r_all < 0.9).sum().item()) if r_all.numel() else 0
-            base_z = float((self.robot.data.root_pos_w[:, 2] - self.scene.env_origins[:, 2]).mean().item())
+            base_z = float((self.robot.data.root_pos_w.torch[:, 2] - self.scene.env_origins[:, 2]).mean().item())
             empty = int((~var_ok).sum().item())
             msg = (
                 f"[HiSAF][V8][scan] step={self._v8_step} corr_all={r_all.mean().item() if r_all.numel() else float('nan'):.4f}"

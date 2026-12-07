@@ -25,6 +25,12 @@ import time
 from pathlib import Path
 from typing import Any
 
+from hisaf.compat import strip_legacy_launcher_flags, yaw_from_quat_xyzw  # torch-only, pre-Kit safe
+
+# Isaac Lab 3.0: --headless / --enable_cameras are no longer AppLauncher flags (headless is the
+# default, `--viz kit` opens the viewport). Strip them so the old shell scripts keep working.
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
+
 from isaaclab.app import AppLauncher
 
 
@@ -60,6 +66,9 @@ parser.add_argument(
 
 AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
+# Figure-camera tasks (*OracleCam*) need the RTX camera pipeline (2.x scripts passed --enable_cameras).
+if _legacy_flags["enable_cameras"] or os.environ.get("HISAF_FIGURE_CAM", "0") == "1":
+    args_cli.enable_cameras = True
 
 # Clear argv for Hydra overrides such as env.force_scenario=3.
 sys.argv = [sys.argv[0]] + hydra_args
@@ -463,7 +472,7 @@ def _ps_step(raw_env):
     if not _PS.get("on"): return
     import torch as _t
     with _t.no_grad():
-        rp = raw_env.robot.data.root_pos_w[:, :2]
+        rp = raw_env.robot.data.root_pos_w.torch[:, :2]
         op = raw_env.obstacle_pos_w[:, :2]; ov = raw_env.obstacle_vel_w[:, :2]
         gd = raw_env.command_dir_w[:, :2]
         ld = _t.stack((-gd[:, 1], gd[:, 0]), dim=-1)
@@ -1061,11 +1070,9 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                         if _ext_mode == "persist":
                             _pol_x._hisaf_external_maps = _ext_builder.persist_maps(obs).detach()
                         elif _ext_mode == "cv":
-                            _qx = raw_env.robot.data.root_quat_w
-                            _yawx = torch.atan2(2.0 * (_qx[:, 0] * _qx[:, 3] + _qx[:, 1] * _qx[:, 2]),
-                                                1.0 - 2.0 * (_qx[:, 2] ** 2 + _qx[:, 3] ** 2))
-                            _posex = torch.stack([raw_env.robot.data.root_pos_w[:, 0],
-                                                  raw_env.robot.data.root_pos_w[:, 1], _yawx], dim=-1)
+                            _yawx = yaw_from_quat_xyzw(raw_env.robot.data.root_quat_w.torch)
+                            _posex = torch.stack([raw_env.robot.data.root_pos_w.torch[:, 0],
+                                                  raw_env.robot.data.root_pos_w.torch[:, 1], _yawx], dim=-1)
                             _pol_x._hisaf_external_maps = _ext_builder.cv_maps(obs, _posex).detach()
                 if _hisaf_oracle_hook and _ext_mode == "gt" and torch.is_tensor(obs) and obs.ndim == 2 and int(obs.shape[-1]) >= _oracle_min_obs:
                     _pol = getattr(_agent, "policy", None)
@@ -1106,25 +1113,23 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                                 obs.device, max_envs=int(os.environ.get("HISAF_FORECAST_PROBE_ENVS", "128")))
                             print(f"[HiSAF][Forecast] probe ENABLED k={_oracle_k} interval={_fc_itv} "
                                   f"cells={_oracle_cells} envs={_fc_probe.max_envs}")
-                        _q = raw_env.robot.data.root_quat_w
-                        _yaw = torch.atan2(2.0 * (_q[:, 0] * _q[:, 3] + _q[:, 1] * _q[:, 2]),
-                                           1.0 - 2.0 * (_q[:, 2] ** 2 + _q[:, 3] ** 2))
-                        _pose = torch.stack([raw_env.robot.data.root_pos_w[:, 0],
-                                             raw_env.robot.data.root_pos_w[:, 1], _yaw], dim=-1)
+                        _yaw = yaw_from_quat_xyzw(raw_env.robot.data.root_quat_w.torch)
+                        _pose = torch.stack([raw_env.robot.data.root_pos_w.torch[:, 0],
+                                             raw_env.robot.data.root_pos_w.torch[:, 1], _yaw], dim=-1)
                         _fc_probe.step(step, obs, _pose, getattr(_pol_fc, "_hisaf_external_maps", None))
                 _fig_dist_ok = True
                 if _figcam and _figcam_trig_d > 0.0:
                     _u2d = raw_env.unwrapped if hasattr(raw_env, "unwrapped") else raw_env
                     _opw = getattr(_u2d, "obstacle_pos_w", None)
                     if _opw is not None:
-                        _fig_dist_ok = float(torch.norm(_opw[0, :2] - _u2d.robot.data.root_pos_w[0, :2])) <= _figcam_trig_d
+                        _fig_dist_ok = float(torch.norm(_opw[0, :2] - _u2d.robot.data.root_pos_w.torch[0, :2])) <= _figcam_trig_d
                 if _figcam and _fig_dist_ok and _figcam_state["done"] < _figcam_n and _figcam_state["active"] is None and (step - _figcam_state["last"]) >= _figcam_cool:
                     _u2 = raw_env.unwrapped if hasattr(raw_env, "unwrapped") else raw_env
                     _cam = getattr(_u2, "topdown_camera", None)
                     if _cam is not None and torch.is_tensor(obs):
                         import math as _m
-                        _rp = _u2.robot.data.root_pos_w[0]
-                        _yq = float(_u2._get_yaw_from_quat_wxyz(_u2.robot.data.root_quat_w)[0])
+                        _rp = _u2.robot.data.root_pos_w.torch[0]
+                        _yq = float(_u2._get_yaw_from_quat_xyzw(_u2.robot.data.root_quat_w.torch)[0])
                         _cy = _m.cos(_yq / 2.0); _sy = _m.sin(_yq / 2.0)
                         if os.environ.get("HISAF_FIGURE_CAM_VIEW", "topdown") == "oblique":
                             # right-side oblique view: camera at body-frame (0, -4.5, 3.2), looking at the robot (pitch ~35 deg)
@@ -1140,11 +1145,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                                         _mk.set_visibility(_figcam_amode == "first")   # late: first photo without arrows; first: with arrows
                             _a = _m.pi / 2.0; _b = _m.atan2(_dz, -_dy)  # fixed heading: look along +y, image x = world x
                             _ca = _m.cos(_a / 2.0); _sa = _m.sin(_a / 2.0); _cb = _m.cos(_b / 2.0); _sb = _m.sin(_b / 2.0)
-                            _quat = torch.tensor([[_ca * _cb, -_sa * _sb, _ca * _sb, _sa * _cb]], device=_u2.device)
+                            # Isaac Lab 3.0 quaternions are (x, y, z, w); 2.x used (w, x, y, z)
+                            _quat = torch.tensor([[-_sa * _sb, _ca * _sb, _sa * _cb, _ca * _cb]], device=_u2.device)
                         else:
                             _cp = _m.cos(_m.pi / 4.0); _sp = _m.sin(_m.pi / 4.0)
                             _pos = torch.tensor([[float(_rp[0]), float(_rp[1]), 6.0]], device=_u2.device)
-                            _quat = torch.tensor([[_cy * _cp, -_sy * _sp, _cy * _sp, _sy * _cp]], device=_u2.device)
+                            # Isaac Lab 3.0 quaternions are (x, y, z, w); 2.x used (w, x, y, z)
+                            _quat = torch.tensor([[-_sy * _sp, _cy * _sp, _sy * _cp, _cy * _cp]], device=_u2.device)
                         _cam.set_world_poses(_pos, _quat, convention="world")
                         _o3 = obs if obs.ndim == 2 else obs.reshape(obs.shape[0], -1)
                         _pol3 = getattr(_agent, "policy", None)
@@ -1166,12 +1173,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                         _pol2 = getattr(_agent, "policy", None)
                         _h = getattr(_pol2, "_last_current_obs_hidden", None) if _pol2 is not None else None
                         if _h is not None:
-                            _yaw2 = _u._get_yaw_from_quat_wxyz(_u.robot.data.root_quat_w)
+                            _yaw2 = _u._get_yaw_from_quat_xyzw(_u.robot.data.root_quat_w.torch)
                             _c2 = torch.cos(_yaw2)
                             _s2 = torch.sin(_yaw2)
                             _vw = _u.obstacle_vel_w[:, :2]
                             _vb = torch.stack([_c2 * _vw[:, 0] + _s2 * _vw[:, 1], -_s2 * _vw[:, 0] + _c2 * _vw[:, 1]], dim=-1)
-                            _rw = _u.obstacle_pos_w[:, :2] - _u.robot.data.root_pos_w[:, :2]
+                            _rw = _u.obstacle_pos_w[:, :2] - _u.robot.data.root_pos_w.torch[:, :2]
                             _pb = torch.stack([_c2 * _rw[:, 0] + _s2 * _rw[:, 1], -_s2 * _rw[:, 0] + _c2 * _rw[:, 1]], dim=-1)
                             _velprobe_H.append(_h.detach().float().cpu())
                             _velprobe_V.append(_vb.detach().float().cpu())
@@ -1219,7 +1226,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                 _ph = None
                 if _cam4 is not None:
                     try:
-                        _ph = _cam4.data.output["rgb"][0].detach().cpu().numpy().astype("uint8")
+                        _ph = _cam4.data.output["rgb"].torch[0].detach().cpu().numpy().astype("uint8")
                     except Exception as _fe:
                         print(f"[HiSAF][FigCam] grab failed: {_fe}")
                 _act["photos"].append(_ph)

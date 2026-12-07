@@ -75,7 +75,7 @@ case "$_MODEL_ID" in
 esac
 
 if [ -n "${EXPERIMENT_CONFIG:-}" ]; then
-  eval "$(python scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" play)"
+  eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$EXPERIMENT_CONFIG" play)"
   export HISAF_EXPERIMENT_CONFIG_LOADED_PLAY=1
 fi
 
@@ -244,20 +244,20 @@ fi
 
 CHECKPOINT="${HISAF_CHECKPOINT:-${CHECKPOINT:-$DEFAULT_CKPT}}"
 
-# IsaacLab requires HEADLESS as 0/1.
+# IsaacLab requires HEADLESS as 0/1. (3.0: headless is the default; GUI = --viz kit, no --headless flag.)
 case "${HEADLESS}" in
   1|true|TRUE|yes|YES|on|ON)
     export HEADLESS=1
-    HEADLESS_ARGS=(--headless)
+    HEADLESS_ARGS=()
     ;;
   0|false|FALSE|no|NO|off|OFF|"")
     export HEADLESS=0
-    HEADLESS_ARGS=()
+    HEADLESS_ARGS=(--viz kit)   # Isaac Lab 3.0: the viewport must be requested explicitly
     ;;
   *)
     echo "[HiSAF][WARN] Unknown HEADLESS=${HEADLESS}; normalizing to 0"
     export HEADLESS=0
-    HEADLESS_ARGS=()
+    HEADLESS_ARGS=(--viz kit)
     ;;
 esac
 
@@ -321,7 +321,7 @@ echo "HISAF_SAFE_EVAL_COMMAND=$HISAF_SAFE_EVAL_COMMAND"
 echo "LOG=$LOG"
 echo "============================================================"
 
-exec "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/play.py \
+exec "${HISAF_PY}" scripts/skrl/play.py \
   --task "$TASK" \
   --num_envs "$NUM_ENVS" \
   --checkpoint "$CHECKPOINT" \

@@ -1,55 +1,47 @@
+"""Curriculum warm start: train with RSL-RL from a previous stage's weights but a fresh optimizer.
+
+Isaac Lab 3.0's unified rsl_rl backend resumes with ``--checkpoint <path|run_dir>`` and calls
+``runner.load(resume_path)``, which in rsl-rl 5.x restores actor, critic, optimizer and the
+iteration counter (``PPO.load`` with ``load_cfg=None``). The 2.x curriculum reset the optimizer
+(``load_optimizer=False``) to avoid the stage-transition blow-up, so this shim patches
+``OnPolicyRunner.load`` to pass a ``load_cfg`` without the optimizer before delegating to the
+unified ``isaaclab train`` command. Everything else (actor/critic weights incl. the observation
+normalizers, iteration counter) is restored exactly as before.
+
+Usage:
+    python scripts/rsl_rl/train_with_hisaf_tasks_policy_only.py --task <task> --checkpoint <prev_run_dir|model.pt> ...
+"""
+
 from __future__ import annotations
 
-import runpy
 import sys
-import tempfile
-from pathlib import Path
+
+from hisaf.compat import strip_legacy_launcher_flags
+
+import hisaf.tasks  # noqa: F401
+from isaaclab.cli import train
 
 
-from hisaf.paths import ISAACLAB_RSL_DIR
-ISAACLAB_RSL_TRAIN = ISAACLAB_RSL_DIR / "train.py"
+def _install_policy_only_load_patch() -> None:
+    from rsl_rl.runners import OnPolicyRunner
 
-if not ISAACLAB_RSL_TRAIN.exists():
-    raise FileNotFoundError(ISAACLAB_RSL_TRAIN)
+    if getattr(OnPolicyRunner.load, "_hisaf_policy_only", False):
+        return
+    _orig_load = OnPolicyRunner.load
 
-sys.path.insert(0, str(ISAACLAB_RSL_DIR))
+    # rsl-rl 5.x signature: load(path, load_cfg=None, strict=True, map_location=None)
+    _POLICY_ONLY_LOAD_CFG = {"actor": True, "critic": True, "optimizer": False, "iteration": True, "rnd": True}
 
-src = ISAACLAB_RSL_TRAIN.read_text()
+    def _load(self, path, load_cfg=None, *args, **kwargs):
+        print("[HiSAF] policy-only checkpoint loading: runner.load(..., load_cfg=optimizer=False)")
+        return _orig_load(self, path, dict(_POLICY_ONLY_LOAD_CFG), *args, **kwargs)
 
-needle = "import isaaclab_tasks  # noqa: F401\n"
-inject = (
-    "import isaaclab_tasks  # noqa: F401\n"
-    "import hisaf  # noqa: F401\n"
-    "import hisaf.tasks  # noqa: F401\n"
-)
+    _load._hisaf_policy_only = True
+    OnPolicyRunner.load = _load
 
-if needle not in src:
-    raise RuntimeError("Could not find import isaaclab_tasks line in official RSL-RL train.py")
 
-src = src.replace(needle, inject, 1)
-
-# Important:
-# For curriculum transfer, load policy/model weights but reset optimizer state.
-# This avoids carrying unstable Adam moments from late-stage 2ms training into 3ms.
-replacements = [
-    ("runner.load(resume_path)", "runner.load(resume_path, load_optimizer=False)"),
-    ("runner.load(resume_path, load_optimizer=True)", "runner.load(resume_path, load_optimizer=False)"),
-]
-
-applied = False
-for old, new in replacements:
-    if old in src:
-        src = src.replace(old, new)
-        applied = True
-
-if not applied:
-    raise RuntimeError(
-        "Could not patch runner.load(...). Please inspect official train.py around resume loading."
-    )
-
-with tempfile.NamedTemporaryFile("w", suffix="_hisaf_rsl_train_policy_only.py", delete=False) as f:
-    f.write(src)
-    tmp_path = Path(f.name)
-
-print("[HiSAF] Using policy-only checkpoint loading: runner.load(..., load_optimizer=False)")
-runpy.run_path(str(tmp_path), run_name="__main__")
+argv, _ = strip_legacy_launcher_flags(sys.argv[1:])
+if "--rl_library" not in argv:
+    argv = ["--rl_library", "rsl_rl", *argv]
+_install_policy_only_load_patch()
+train(argv)

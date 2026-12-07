@@ -13,7 +13,7 @@ REGISTRY_TYPED="configs/eval/exp4_model_registry.csv"
 REGISTRY_COMPAT="configs/eval/exp4_model_registry_compat.csv"
 LABELS_FILE="configs/eval/exp4_model_labels.txt"
 
-python scripts/hisaf/prepare_exp4_ablation_registry.py
+"${HISAF_PY}" scripts/hisaf/prepare_exp4_ablation_registry.py
 
 if [ -n "${MODEL_LABELS:-}" ]; then
   LABELS="$MODEL_LABELS"
@@ -23,7 +23,7 @@ fi
 
 model_type_for_label() {
   local label="$1"
-  python - "$REGISTRY_TYPED" "$label" <<'PY2'
+  "${HISAF_PY}" - "$REGISTRY_TYPED" "$label" <<'PY2'
 import csv
 import sys
 from pathlib import Path
@@ -122,7 +122,7 @@ for group in "${GROUP_ARRAY[@]}"; do
   done
 done
 
-python scripts/hisaf/summarize_exp4_ablation.py \
+"${HISAF_PY}" scripts/hisaf/summarize_exp4_ablation.py \
   --pattern "suite_${EXP4_STAMP}_exp4_ablation_*" \
   --baseline-label "$BASELINE_LABEL"
 

@@ -67,8 +67,9 @@ class Go2AvoidanceRayEnv(Go2AvoidanceEnv):
             f" | noise_std={self._ray_noise_std} dropout={self._ray_dropout}"
         )
 
-    def _setup_scene(self):
-        super()._setup_scene()  # base scene incl. the (unused) world-fixed reasan_lidar
+    def _setup_extra_sensors(self):
+        # Isaac Lab 3.0: added before cloning via the base-class hook (base scene keeps the
+        # unused world-fixed reasan_lidar).
         lcfg = copy.deepcopy(self.cfg.ray_lidar)
         if not bool(getattr(self.cfg, "distractor_enabled", False)):
             lcfg.mesh_prim_paths = [
@@ -85,8 +86,8 @@ class Go2AvoidanceRayEnv(Go2AvoidanceEnv):
     def _build_ray_frame(self) -> torch.Tensor:
         """[N,180] in [0,1]: min over the 3 rings of the distance from the root, clipped to the range."""
         r = self._ray_max_range
-        hits = self.ray_lidar.data.ray_hits_w
-        d = torch.norm(hits - self.robot.data.root_pos_w[:, None, :], dim=-1)
+        hits = self.ray_lidar.data.ray_hits_w.torch
+        d = torch.norm(hits - self.robot.data.root_pos_w.torch[:, None, :], dim=-1)
         if self._ray_noise_std > 0.0:
             d = d + torch.randn_like(d) * self._ray_noise_std
         if self._ray_dropout > 0.0:
@@ -124,7 +125,7 @@ def make_reasan_lidar_v2_cfg_multi(count: int):
     when count>=3). Built via type(first_target) so no extra imports are needed."""
     cfg = make_reasan_lidar_v2_cfg()
     tgt_cls = type(cfg.mesh_prim_paths[0])
-    extra = ["/World/envs/env_.*/Obstacle1"] if count == 2 else ["/World/envs/env_.*/Obstacle1", "/World/envs/env_.*/Obstacle2"]
+    extra = ["/World/envs/env_[^/]+/Obstacle1"] if count == 2 else ["/World/envs/env_[^/]+/Obstacle1", "/World/envs/env_[^/]+/Obstacle2"]
     cfg.mesh_prim_paths = list(cfg.mesh_prim_paths) + [
         tgt_cls(prim_expr=e, is_shared=False, merge_prim_meshes=True, track_mesh_transforms=True) for e in extra
     ]

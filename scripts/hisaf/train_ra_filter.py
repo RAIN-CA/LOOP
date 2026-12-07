@@ -1,12 +1,18 @@
 """Collect rollouts of a trained ray policy and fit an ABS-style reach-avoid value network (2026-09-03).
 Port of LeCAR-Lab/ABS legged_gym/scripts/testbed.py --trainRA to the HiSAF pipeline (see hisaf/baselines/ra_filter.py).
 Run with isaaclab.sh -p inside the same env vars as training (scripts/hisaf/run_ra_filter.sh), e.g.
-  isaaclab.sh -p scripts/hisaf/train_ra_filter.py --checkpoint outputs/paper_results/c2_ray_seed42/checkpoints/agent_320000_final.pt \
-      --out outputs/paper_results/c2_ray_seed42/ra/ra_filter.pt --headless --num_envs 1024 --steps 6000
+  python scripts/hisaf/train_ra_filter.py --checkpoint outputs/paper_results/c2_ray_seed42/checkpoints/agent_320000_final.pt \
+      --out outputs/paper_results/c2_ray_seed42/ra/ra_filter.pt --num_envs 1024 --steps 6000
 No logs/skrl run directory is created (write/checkpoint intervals are zeroed, like eval.py)."""
 
 import argparse
 import os
+
+import sys
+
+from hisaf.compat import strip_legacy_launcher_flags  # Isaac Lab 3.0: drop 2.x --headless/--enable_cameras flags
+
+sys.argv, _legacy_flags = strip_legacy_launcher_flags(sys.argv)
 
 from isaaclab.app import AppLauncher
 
@@ -139,7 +145,7 @@ for step in range(int(args.steps)):
     done = (terminated.reshape(-1).bool() | truncated.reshape(-1).bool()).clone()
     coll = raw_env._last_collision.reshape(-1).bool().clone()
     reached = raw_env._last_reached_goal.reshape(-1).bool().clone()
-    goal_d = torch.norm((raw_env.goal_pos_w - raw_env.robot.data.root_pos_w)[:, :2], dim=-1)
+    goal_d = torch.norm((raw_env.goal_pos_w - raw_env.robot.data.root_pos_w.torch)[:, :2], dim=-1)
     s_buf[ptr] = ra_obs_from_policy_obs(obs.detach().float(), S)
     g_buf[ptr] = coll.float() * 2.0 - 1.0
     l_buf[ptr] = reach_margin(goal_d, r_goal)

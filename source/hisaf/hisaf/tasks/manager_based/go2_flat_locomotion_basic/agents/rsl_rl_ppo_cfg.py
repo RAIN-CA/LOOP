@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from isaaclab_tasks.manager_based.locomotion.velocity.config.go2.agents.rsl_rl_ppo_cfg import (
+# Isaac Lab 3.0 moved the velocity tasks to isaaclab_tasks.core.velocity (2.x: isaaclab_tasks.manager_based...).
+from isaaclab_tasks.core.velocity.config.go2.agents.rsl_rl_ppo_cfg import (
     UnitreeGo2FlatPPORunnerCfg,
 )
 
@@ -14,9 +15,16 @@ class HiSAFGo2FlatLocomotionBasicPPORunnerCfg(UnitreeGo2FlatPPORunnerCfg):
 
         # Stabilize the critic: normalize observations for actor and critic so the
         # value-function loss cannot diverge to inf on long / high-speed runs.
-        # (empirical_normalization is deprecated; use the policy-level knobs.)
-        if hasattr(self.policy, "actor_obs_normalization"):
-            self.policy.actor_obs_normalization = True
-        if hasattr(self.policy, "critic_obs_normalization"):
-            self.policy.critic_obs_normalization = True
+        # Isaac Lab 3.0 / rsl-rl 5.x: the knobs live on the actor/critic model cfgs
+        # (2.x: policy.actor_obs_normalization / policy.critic_obs_normalization).
+        for model_name in ("actor", "critic"):
+            model_cfg = getattr(self, model_name, None)
+            if model_cfg is not None and hasattr(model_cfg, "obs_normalization"):
+                model_cfg.obs_normalization = True
+        policy_cfg = getattr(self, "policy", None)
+        if policy_cfg is not None:
+            if hasattr(policy_cfg, "actor_obs_normalization"):
+                policy_cfg.actor_obs_normalization = True
+            if hasattr(policy_cfg, "critic_obs_normalization"):
+                policy_cfg.critic_obs_normalization = True
         self.algorithm.max_grad_norm = 1.0

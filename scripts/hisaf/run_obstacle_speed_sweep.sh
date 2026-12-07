@@ -43,17 +43,17 @@ run_one () {
   echo "  run: ${variant}  v=${speed}  seed=${seed}"
   (
     export EXPERIMENT_CONFIG="$cfg"
-    eval "$(python scripts/hisaf/export_experiment_config.py "$cfg" eval)"
+    eval "$("${HISAF_PY}" scripts/hisaf/export_experiment_config.py "$cfg" eval)"
     export HISAF_USE_TRANSFORMER_MODEL=1
     export HISAF_YAW_CONTROL_MODE="goal_heading"
     export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO="$SCENARIO"
     if [ "$RECORD_PASSING_SIDE" = 1 ]; then export HISAF_RECORD_TRAJ="$ps_json"; fi
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+    "${HISAF_PY}" scripts/skrl/eval.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$seed" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario="$SCENARIO" \
       env.dynamic_obstacle_min_speed="$speed" \
       env.dynamic_obstacle_max_speed="$speed" \
@@ -74,7 +74,7 @@ for speed in $SPEEDS; do
   done
 done
 
-python - "$OUT" << 'PY'
+"${HISAF_PY}" - "$OUT" << 'PY'
 import json, glob, os, sys, csv, math
 out = sys.argv[1]; agg = {}
 for f in sorted(glob.glob(os.path.join(out,"json","*.json"))):
@@ -122,7 +122,7 @@ print("MD :", os.path.join(out,"speed_sweep_summary.md"))
 PY
 
 if [ "$RECORD_PASSING_SIDE" = 1 ]; then
-python - "$OUT" << 'PY2'
+"${HISAF_PY}" - "$OUT" << 'PY2'
 import json, glob, os, sys, csv
 out=sys.argv[1]; agg={}
 for f in sorted(glob.glob(os.path.join(out,"passing_side","*.json"))):

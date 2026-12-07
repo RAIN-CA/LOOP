@@ -126,7 +126,7 @@ class RAFilter:
         cand[:, :, 0:2] = self.cand_v.unsqueeze(0)
         v_c = self.net(cand.reshape(n * 9, -1)).reshape(n, 9)
         if self.road_guard:  # road corridor = map knowledge (same as VO/APF): do not recover off the road
-            y_local = self.raw_env.robot.data.root_pos_w[:, 1] - self.raw_env.scene.env_origins[:, 1]
+            y_local = self.raw_env.robot.data.root_pos_w.torch[:, 1] - self.raw_env.scene.env_origins[:, 1]
             y_ahead = y_local[:, None] + self.cand_vy_mps[None, :] * self.road_tau
             off_road = y_ahead.abs() > (self.road_half - self.road_margin)
             all_off = off_road.all(dim=1, keepdim=True)

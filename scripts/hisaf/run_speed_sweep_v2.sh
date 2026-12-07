@@ -44,10 +44,10 @@ run_one () {
     export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0 HISAF_REWARD_ENV_CSV=0
     export HISAF_STRICT_LOCO_LOAD=1 HISAF_DIRECT_LOCO_CLAMP_ACTION=0
     export HISAF_EVAL_SCENARIO="$SCENARIO"
-    "${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/eval.py \
+    "${HISAF_PY}" scripts/skrl/eval.py \
       --task "$TASK" --num_envs "$NUM_ENVS" --checkpoint "$ckpt" \
       --steps "$STEPS" --action_hold 1 --seed "$SEED" \
-      --output_json "$json" --headless \
+      --output_json "$json" \
       env.force_scenario="$SCENARIO" \
       env.dynamic_obstacle_min_speed="$speed" \
       env.dynamic_obstacle_max_speed="$speed" \
@@ -66,7 +66,7 @@ for speed in $SPEEDS; do
   run_one "noroll" "$NOROLL_CKPT" "configurable"                        "0" "0" "$speed"
 done
 
-python - "$OUT" "$SCENARIO" << 'PY'
+"${HISAF_PY}" - "$OUT" "$SCENARIO" << 'PY'
 import json, glob, os, sys, csv
 out=sys.argv[1]; scn=sys.argv[2]; agg={}
 for f in sorted(glob.glob(os.path.join(out,"json","*.json"))):

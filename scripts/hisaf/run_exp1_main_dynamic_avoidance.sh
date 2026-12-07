@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"/../../scripts/hisaf/_hisaf_bootstrap.sh
 
-python scripts/hisaf/prepare_exp1_model_registry.py
+"${HISAF_PY}" scripts/hisaf/prepare_exp1_model_registry.py
 
 EXP1_LABELS_FILE="configs/eval/exp1_model_labels.txt"
 if [ ! -f "$EXP1_LABELS_FILE" ]; then
@@ -61,7 +61,7 @@ echo "============================================================"
 
 bash eval_checkpoint_suite.sh "$EXP1_MODE"
 
-EXP1_SUITE="$SUITE_ROOT" python scripts/hisaf/summarize_exp1_main_dynamic_avoidance.py
+EXP1_SUITE="$SUITE_ROOT" "${HISAF_PY}" scripts/hisaf/summarize_exp1_main_dynamic_avoidance.py
 
 echo "============================================================"
 echo "[OK] Exp. 1 finished"

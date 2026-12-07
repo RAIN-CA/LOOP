@@ -101,8 +101,8 @@ export HISAF_METRICS_ENABLE=1 HISAF_METRICS_CSV=0
 
 # ---- headless 判定 ----
 case "$MODE" in
-  test|headless|h|smoke) HEADLESS_ARGS=(--headless) ;;
-  *)                     HEADLESS_ARGS=() ;;
+  test|headless|h|smoke) HEADLESS_ARGS=() ;;
+  *)                     HEADLESS_ARGS=(--viz kit) ;;   # Isaac Lab 3.0: GUI = --viz kit
 esac
 
 # ---- 场景->task ----
@@ -120,7 +120,7 @@ echo "  TASK = $TASK"
 echo "  ENVS=$NUM_ENVS STEPS=$STEPS MODE=$MODE SPEED=$SPEED_MIN~$SPEED_MAX"
 echo "============================================================"
 
-"${ISAACLAB_ROOT}/isaaclab.sh" -p scripts/skrl/play.py \
+"${HISAF_PY}" scripts/skrl/play.py \
   --task "$TASK" \
   --num_envs "$NUM_ENVS" \
   --checkpoint "$CKPT" \

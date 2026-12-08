@@ -3,10 +3,10 @@
 # camera (Isaac Lab 3.0 VideoRecorderCfg + Kit visualizer; see scripts/skrl/record.py).
 #
 # Usage (run from anywhere; the checkpoint is the one positional parameter):
-#   bash /home/dion/workplace/HiSAF/hisaf/scripts/setup/03_record_video.sh [CHECKPOINT]
-#   bash .../03_record_video.sh release/checkpoints/loop_seed43/agent_320000_final.pt
-#   SCENARIO=17 VIDEO_LENGTH=600 bash .../03_record_video.sh outputs/paper_results/v8_full_seed42/checkpoints/agent_320000_final.pt
-#   GUI=1 bash .../03_record_video.sh            # also open the Kit viewport (--viz kit) while recording
+#   bash scripts/setup/03_record_video.sh [CHECKPOINT]
+#   bash scripts/setup/03_record_video.sh release/checkpoints/loop_seed43/agent_320000_final.pt
+#   SCENARIO=17 VIDEO_LENGTH=600 bash scripts/setup/03_record_video.sh outputs/paper_results/v8_full_seed42/checkpoints/agent_320000_final.pt
+#   GUI=1 bash scripts/setup/03_record_video.sh            # also open the Kit viewport (--viz kit) while recording
 #
 # Env-var parameters:
 #   CHECKPOINT    default release/checkpoints/loop_seed43/agent_320000_final.pt (positional $1 wins)
@@ -22,7 +22,7 @@
 #   GUI           1 = open the Kit viewport as well (default 0 = headless capture)
 #   TIMEOUT_S     default 3600
 #
-# Log: /mnt/ssd2/HiSAF/logs/record/03_record_video_<stamp>.log (+ _kit.log = Kit's own log)
+# Log: <HISAF_LOG_ROOT>/record/03_record_video_<stamp>.log (+ _kit.log = Kit's own log)
 set -uo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../hisaf/_hisaf_bootstrap.sh"   # exports HISAF_PY, cds into HISAF_ROOT
 
@@ -37,7 +37,10 @@ HEIGHT="${HEIGHT:-720}"
 EXTRA="${EXTRA:-}"
 GUI="${GUI:-0}"
 TIMEOUT_S="${TIMEOUT_S:-3600}"
-LOG_DIR=/mnt/ssd2/HiSAF/logs/record
+if [ -z "${HISAF_LOG_ROOT:-}" ]; then
+  if [ -d /mnt/ssd2 ]; then HISAF_LOG_ROOT=/mnt/ssd2/HiSAF/logs; else HISAF_LOG_ROOT="$HISAF_ROOT/logs"; fi
+fi
+LOG_DIR="$HISAF_LOG_ROOT/record"
 KIT_LOG_DIR="$ISAACLAB_ROOT/.venv/lib/python3.12/site-packages/isaacsim/kit/logs/Kit/IsaacLab/3.0"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 LOG="$LOG_DIR/03_record_video_${STAMP}.log"

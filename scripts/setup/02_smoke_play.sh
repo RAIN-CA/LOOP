@@ -3,10 +3,10 @@
 # LOOP adapter (V8, scenario 16), then a short video recording through scripts/skrl/record.py.
 #
 # Usage (run from anywhere; parameters as env vars):
-#   bash /home/dion/workplace/HiSAF/hisaf/scripts/setup/02_smoke_play.sh
-#   STEPS=600 NUM_ENVS=8 bash .../02_smoke_play.sh
-#   PHASES="play" bash .../02_smoke_play.sh            # only the play phase
-#   PHASES="record" bash .../02_smoke_play.sh          # only the short-video phase
+#   bash scripts/setup/02_smoke_play.sh
+#   STEPS=600 NUM_ENVS=8 bash scripts/setup/02_smoke_play.sh
+#   PHASES="play" bash scripts/setup/02_smoke_play.sh            # only the play phase
+#   PHASES="record" bash scripts/setup/02_smoke_play.sh          # only the short-video phase
 #
 # Env-var parameters:
 #   CHECKPOINT   default release/checkpoints/loop_seed43/agent_320000_final.pt  (relative to HISAF_ROOT)
@@ -17,7 +17,7 @@
 #   PHASES       default "play record"
 #   TIMEOUT_S    default 1800 (per phase; the first run with cameras builds the RTX shader cache, ~3-5 min)
 #
-# Log: /mnt/ssd2/HiSAF/logs/smoke/02_smoke_play_<stamp>.log  (success = no "Traceback" in the log)
+# Log: <HISAF_LOG_ROOT>/smoke/02_smoke_play_<stamp>.log  (success = no "Traceback" in the log)
 #      + 02_smoke_play_<stamp>_{play,record}.log (full python output) and *_kit.log (Kit's own log)
 set -uo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../hisaf/_hisaf_bootstrap.sh"   # exports HISAF_PY, cds into HISAF_ROOT
@@ -29,7 +29,10 @@ STEPS="${STEPS:-300}"
 VIDEO_STEPS="${VIDEO_STEPS:-150}"
 PHASES="${PHASES:-play record}"
 TIMEOUT_S="${TIMEOUT_S:-1800}"
-LOG_DIR=/mnt/ssd2/HiSAF/logs/smoke
+if [ -z "${HISAF_LOG_ROOT:-}" ]; then
+  if [ -d /mnt/ssd2 ]; then HISAF_LOG_ROOT=/mnt/ssd2/HiSAF/logs; else HISAF_LOG_ROOT="$HISAF_ROOT/logs"; fi
+fi
+LOG_DIR="$HISAF_LOG_ROOT/smoke"
 KIT_LOG_DIR="$ISAACLAB_ROOT/.venv/lib/python3.12/site-packages/isaacsim/kit/logs/Kit/IsaacLab/3.0"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 LOG="$LOG_DIR/02_smoke_play_${STAMP}.log"

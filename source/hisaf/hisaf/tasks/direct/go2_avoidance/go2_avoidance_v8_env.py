@@ -60,8 +60,10 @@ V8_LIDAR_MAX_RANGE = 6.0  # covers the window diagonal (4*sqrt(2) = 5.66 m)
 
 
 def _v8_lidar_cfg() -> MultiMeshRayCasterCfg:
-    """FRESH sensor cfg per task class (never share a mutable cfg instance across
-    classes; see the shared-CameraCfg incident in HANDOVER_V61 s0.6).
+    """FRESH sensor cfg per task class. Never share one mutable cfg instance across
+    task classes: a CameraCfg instance that was shared this way once left the camera
+    silently un-created (0 frames captured), because the cfg objects are copied
+    shallowly when the task configs are assembled.
 
     update_period=0.0: the sensor is lazily recomputed on every .data access and
     we access it exactly once per env step, so the frame is never stale after a

@@ -36,3 +36,12 @@ PROJECT_TREE_*.txt
 hisaf_paths.env
 .venv/
 third_party/IsaacLab/
+
+# 补丁备份副本(2026-12-08 清理后不再入库): 用 git 历史/标签代替 .bak
+*.bak[0-9]*
+*.*bak
+*.pre_rollback.*
+*.p1keep
+*.orig
+*.rej
+*~
